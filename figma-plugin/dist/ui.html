@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cadence</title>
+<style>
+  :root{
+    --bg: var(--figma-color-bg, #fff);
+    --bg2: var(--figma-color-bg-secondary, #f5f5f5);
+    --tx: var(--figma-color-text, #1e1e1e);
+    --tx2: var(--figma-color-text-secondary, #6b6b6b);
+    --bd: var(--figma-color-border, #e6e6e6);
+    --accent: var(--figma-color-bg-brand, #0d99ff);
+    --accent-tx: var(--figma-color-text-onbrand, #fff);
+    --warn: var(--figma-color-text-warning, #b86200);
+    --danger: var(--figma-color-text-danger, #dc3412);
+    --ok: var(--figma-color-text-success, #14ae5c);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--tx);font:11px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif}
+  main{padding:12px 14px 16px;display:flex;flex-direction:column;gap:14px}
+  h1{font-size:13px;font-weight:600;margin:0;display:flex;align-items:center;gap:8px}
+  h1 svg{flex:none}
+  h2{font-size:11px;font-weight:600;margin:0 0 6px;text-transform:none}
+  .sub{color:var(--tx2)}
+  section{border:1px solid var(--bd);border-radius:8px;padding:12px}
+  .row{display:flex;align-items:center;gap:8px}
+  .spread{justify-content:space-between}
+  button{font:inherit;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);padding:5px 10px;cursor:pointer}
+  button:hover{background:var(--bg2)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-tx);font-weight:500}
+  button.primary:hover{filter:brightness(1.06)}
+  button.link{border:0;background:none;padding:0;color:var(--accent);cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  input[type=text],select{font:inherit;width:100%;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;background:var(--bg);color:var(--tx)}
+  .verdict{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+  .grade{font-size:30px;font-weight:700;line-height:1;width:46px;height:46px;border-radius:10px;display:grid;place-items:center;background:var(--bg2)}
+  .grade.g-A{color:var(--ok)} .grade.g-B{color:var(--ok)} .grade.g-C{color:var(--warn)} .grade.g-D,.grade.g-F{color:var(--danger)}
+  .score{font-size:12px;font-weight:600}
+  .counts{color:var(--tx2);margin:4px 0 0}
+  ul.findings{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+  ul.findings li{display:grid;grid-template-columns:14px 1fr;gap:6px;align-items:start}
+  .sev{font-family:var(--mono);font-weight:700;text-align:center}
+  .sev.s0{color:var(--ok)} .sev.s1{color:var(--tx2)} .sev.s2{color:var(--warn)} .sev.s3{color:var(--danger)}
+  .fix{color:var(--tx2);display:block;margin-top:2px}
+  .fix button{margin-left:6px;padding:1px 8px}
+  .warnings{color:var(--tx2);margin-top:8px}
+  .warnings summary{cursor:pointer}
+  .empty p{margin:0 0 8px}
+  .stack{display:flex;flex-direction:column;gap:8px}
+  .or{color:var(--tx2);text-align:center}
+  .preview{background:var(--bg2);border-radius:6px;padding:8px;color:var(--tx)}
+  .err{color:var(--danger)}
+  .muted{color:var(--tx2)}
+  footer{display:flex;gap:12px;flex-wrap:wrap;color:var(--tx2)}
+  [hidden]{display:none !important}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main>
+  <header class="row spread">
+    <h1>
+      <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><path d="M8,23 C10.5,13.5 19,10 24,9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".32"/><circle cx="8" cy="23" r="2.5" fill="currentColor"/><circle cx="11.31" cy="16.35" r="2.5" fill="currentColor"/><circle cx="17.01" cy="11.58" r="2.5" fill="currentColor"/><circle cx="24" cy="9" r="3" fill="currentColor"/></svg>
+      Cadence <span class="sub">· motion system read</span>
+    </h1>
+    <button id="reread" class="link" title="Read the file's variables again">Re-read</button>
+  </header>
+
+  <section id="read" aria-labelledby="readTitle">
+    <h2 id="readTitle">This file</h2>
+    <p id="loading" class="muted">Reading motion variables…</p>
+
+    <div id="empty" class="empty" hidden>
+      <p>No motion variables in this file yet — no TIMING or EASING variables to read.</p>
+      <p class="muted">Bring in a system below, or start from the Cadence starter.</p>
+    </div>
+
+    <div id="result" hidden>
+      <div class="verdict">
+        <div id="grade" class="grade" aria-hidden="true">–</div>
+        <div>
+          <div id="score" class="score"></div>
+          <div id="summary" class="sub"></div>
+        </div>
+      </div>
+      <label id="modeRow" class="row" hidden><span class="muted">Mode</span><select id="mode"></select></label>
+      <p id="counts" class="counts"></p>
+      <ul id="findings" class="findings" aria-label="Findings"></ul>
+      <details id="warnings" class="warnings" hidden><summary>Notes from reading the file</summary><ul id="warnList"></ul></details>
+    </div>
+    <p id="readStatus" class="sr" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="bring" aria-labelledby="bringTitle">
+    <h2 id="bringTitle">Bring in a system</h2>
+    <div class="stack">
+      <label class="stack"><span class="muted">Paste a Cadence link</span>
+        <input id="link" type="text" placeholder="https://cadence.tor2dbear.com/#…" autocomplete="off" spellcheck="false"></label>
+      <div class="row">
+        <button id="fileBtn" style="white-space:nowrap">Open file…</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <select id="template" aria-label="Start from a template"><option value="">or start from a template…</option></select>
+      </div>
+      <p id="bringErr" class="err" hidden></p>
+      <div id="plan" class="preview" hidden>
+        <div id="planText"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="write" class="primary">Write variables</button>
+          <button id="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <button id="openWeb" class="link" disabled>Open in the Cadence editor ↗</button>
+    <button id="download" class="link" disabled>Download .cadence.json</button>
+  </footer>
+</main>
+<script>/* cadence-model.js */
+/* Cadence — the motion-system model, as a pure module.
+ *
+ * Everything about a Cadence system that isn't rendering: the default system,
+ * the easing math (cubic-bézier + sampled springs), the compact state format
+ * that the share link and the .cadence.json file carry, the design-system
+ * templates, and the deterministic fixes the system read can apply. No DOM, no
+ * globals of its own — every function takes the system it works on — so the same
+ * model runs in the editor (cadence.js), in the Figma plugin (figma-plugin/), and
+ * in a headless unit test (tests/smoke47.mjs).
+ *
+ * A "system" here is the plain snapshot system-read.js already consumes:
+ *   { durations:[{name,ms}], distances:[{name,px}],
+ *     easings:[{name,type:"cubic",bez:[x1,y1,x2,y2]} | {name,type:"spring",spring:{stiffness,damping}}],
+ *     intents:[{id?,name,purpose,binds:[{dur,ease,stagger,prop,effectsEase?,distance?,reveal?,scrub?,vt?}]}],
+ *     modes:[{name}], activeMode }
+ *
+ * UMD-ish, like system-read.js: module.exports under Node, else globalThis.CadenceModel.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else (root || globalThis).CadenceModel = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  // ---------- vocabulary ----------
+  const PRESETS = {
+    "standard":[0.2,0,0.2,1], "decelerate":[0,0,0.2,1], "accelerate":[0.4,0,1,1],
+    "emphasized":[0.22,1,0.36,1], "emph-out":[0.05,0.7,0.1,1], "sharp":[0.4,0,0.6,1],
+    "gentle":[0.25,0.1,0.25,1], "linear":[0,0,1,1],
+    "out-back":[0.34,1.56,0.64,1], "in-back":[0.36,0,0.66,-0.56], "in-out-back":[0.68,-0.6,0.32,1.6],
+  };
+  const SPRING_DEFAULT = {stiffness:170, damping:12};   // a lively single-overshoot spring
+  // which CSS property an intent animates (Primer/Atlassian treat this as a first-class attribute)
+  const PROPS = ["all","opacity","transform","color","background-color","height","width"];
+  const DEFAULT_DISTANCES = () => [{name:"nudge",px:8},{name:"inline",px:48},{name:"panel",px:240},{name:"screen",px:720}];
+
+  // the starter system the editor opens with. `nid` mints intent ids (the editor
+  // passes its own counter so ids stay unique across re-imports).
+  function defaultSystem(nid){
+    let k = 0; const id = nid || (() => "i"+(k++));
+    return {
+      durations: [{name:"fast",ms:150},{name:"base",ms:200},{name:"slow",ms:300},{name:"slower",ms:500},{name:"xslow",ms:800}],
+      distances: DEFAULT_DISTANCES(),
+      easings: [
+        {name:"standard",type:"cubic",bez:PRESETS.standard.slice()},
+        {name:"decelerate",type:"cubic",bez:PRESETS.decelerate.slice()},
+        {name:"accelerate",type:"cubic",bez:PRESETS.accelerate.slice()},
+        {name:"emphasized",type:"cubic",bez:PRESETS.emphasized.slice()},
+      ],
+      intents: [
+        {id:id(),name:"enter",purpose:"things appearing",binds:[{dur:"base",ease:"emphasized",stagger:70,prop:"all"}]},
+        {id:id(),name:"exit",purpose:"things leaving",binds:[{dur:"fast",ease:"accelerate",stagger:0,prop:"all"}]},
+        {id:id(),name:"move",purpose:"in-place change",binds:[{dur:"slow",ease:"standard",stagger:0,prop:"all"}]},
+        {id:id(),name:"emphasized",purpose:"hero moments",binds:[{dur:"slower",ease:"emphasized",stagger:0,prop:"all"}]},
+        {id:id(),name:"hover",purpose:"pointer feedback",binds:[{dur:"fast",ease:"standard",stagger:0,prop:"all"}]},
+      ],
+      modes: [{name:"default"}],
+      activeMode: 0,
+    };
+  }
+
+  // ---------- names ----------
+  // token names double as CSS custom-property suffixes, so keep them slug-safe
+  const slug = s => (s||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  function uniqueName(base, arr, skipIdx){
+    base = base || "item";
+    let n = base, k = 2;
+    const taken = v => arr.some((x,idx)=>idx!==skipIdx && x.name===v);
+    while(taken(n)) n = base+"-"+(k++);
+    return n;
+  }
+  // names/refs enter the model from a template, a shared URL, an imported file or
+  // a Figma file, and are later interpolated into innerHTML and `/* … */`
+  // comments. Strip the only chars that could break out — HTML (`<>&`) or a CSS
+  // comment (`*/`, `/*`). Legit token names never contain these.
+  const safeName = s => String(s).replace(/[<>&]/g,"").replace(/\*\/|\/\*/g,"");
+
+  // ---------- easing math ----------
+  const bezStr = a => `cubic-bezier(${a.join(", ")})`;
+  // sample a damped spring (mass 1) to N values over its settle time; endpoints pinned 0→1
+  const SPRING_N = 24;
+  function springSamples(sp, N=SPRING_N){
+    const k=Math.max(1,+sp.stiffness||170), c=Math.max(0,+sp.damping||12), w0=Math.sqrt(k);
+    const zeta=c/(2*Math.sqrt(k));
+    const T = zeta>0 ? Math.min(10, Math.max(0.15, Math.log(220)/(zeta*w0))) : 6;
+    const out=[];
+    for(let i=0;i<N;i++){
+      const t=(i/(N-1))*T; let x;
+      if(zeta<1){ const wd=w0*Math.sqrt(1-zeta*zeta);
+        x=1-Math.exp(-zeta*w0*t)*(Math.cos(wd*t)+(zeta*w0/wd)*Math.sin(wd*t)); }
+      else if(zeta<1.0001){ x=1-Math.exp(-w0*t)*(1+w0*t); }
+      else { const wd=w0*Math.sqrt(zeta*zeta-1);
+        x=1-Math.exp(-zeta*w0*t)*(Math.cosh(wd*t)+(zeta*w0/wd)*Math.sinh(wd*t)); }
+      out.push(x);
+    }
+    out[0]=0; out[N-1]=1;
+    return out;
+  }
+  // unified CSS timing-function for either easing type
+  const easeCSS = e => e.type==="spring"
+    ? "linear("+springSamples(e.spring).map(v=>+v.toFixed(4)).join(", ")+")"
+    : bezStr(e.bez);
+  // a real cubic-bezier approximation of a spring, for browsers without linear():
+  // underdamped springs overshoot, so map the sampled peak into the second control
+  // point's y (a "back out" curve); a settled spring gets a smooth ease-out.
+  const springCubicFallback = sp => {
+    const peak = Math.max(1, ...springSamples(sp));
+    return peak > 1.02
+      ? `cubic-bezier(0.34, ${(+Math.min(1.8, 1 + (peak-1)*1.6).toFixed(2))}, 0.64, 1)`
+      : `cubic-bezier(0.22, 1, 0.36, 1)`;
+  };
+  // short human label (the linear() string is too long to show inline)
+  const easeLabel = e => e.type==="spring"
+    ? `spring ${e.spring.stiffness}/${e.spring.damping}`
+    : bezStr(e.bez);
+  // Figma Motion stores a spring as one normalized "bounce" (0 = critically
+  // damped or slower, →1 = undamped). Verified against
+  // figma.motion.physicalSpringToNormalized: bounce = max(0, 1 − ζ), with the
+  // damping ratio ζ = c / (2√(k·m)) and mass 1. The inverse needs a stiffness to
+  // pin (bounce alone doesn't fix it): keep the known one, else the default.
+  const dampingRatio = sp => Math.max(0,+sp.damping||0) / (2*Math.sqrt(Math.max(1,+sp.stiffness||170)));
+  const springToBounce = sp => Math.max(0, Math.min(1, 1 - dampingRatio(sp)));
+  const bounceToSpring = (bounce, stiffness) => {
+    const k = Math.max(1, +stiffness || SPRING_DEFAULT.stiffness);
+    const zeta = 1 - Math.max(0, Math.min(1, +bounce || 0));
+    return { stiffness: Math.round(k), damping: Math.max(0.1, +(zeta*2*Math.sqrt(k)).toFixed(2)) };
+  };
+
+  // the binding for the active mode (clamped so ragged data never throws)
+  const bindOf = (system, it) => it.binds[Math.min(system.activeMode||0, it.binds.length-1)] || it.binds[0];
+
+  // ---------- compact state (share link + .cadence.json) ----------
+  // the full system as a compact positional object (arrays, not keyed fields).
+  // Probes (`p`) belong to the editor's bench, so the caller adds them.
+  function serialize(system){
+    return {
+      d: system.durations.map(d=>[d.name,d.ms]),
+      e: system.easings.map(e=> e.type==="spring" ? [e.name,"spring",e.spring.stiffness,e.spring.damping] : [e.name,...e.bez]),
+      m: system.modes.map(x=>x.name),
+      am: system.activeMode||0,
+      // i: [name, purpose, [[dur,ease,stagger,prop,effectsEase,distance,reveal,scrub,vt] per mode]]
+      i: system.intents.map(it=>[it.name,it.purpose||"",it.binds.map(b=>[b.dur,b.ease,+b.stagger||0,b.prop||"all",b.effectsEase||"",b.distance||"",typeof b.reveal==="number"?b.reveal:-1,b.scrub?[b.scrub.tl,b.scrub.range,b.scrub.fx]:0,b.vt?[b.vt.type]:0])]),
+      x: system.distances.map(d=>[d.name,d.px]),
+    };
+  }
+  // a parsed state object → a validated system (throws on malformed input).
+  // Tolerates legacy shapes (no modes, [name,dur,ease,purpose] intents, no `x`).
+  function parseState(o, nid){
+    let k = 0; const id = nid || (() => "i"+(k++));
+    if(!o||!Array.isArray(o.d)||!Array.isArray(o.e)||!Array.isArray(o.i)) throw new Error("bad state");
+    const durations = o.d.map(x=>({name:safeName(x[0]),ms:+x[1]||200}));
+    const easings = o.e.map(x=> x[1]==="spring"
+      ? {name:safeName(x[0]),type:"spring",spring:{stiffness:+x[2]||170,damping:+x[3]||12}}
+      : {name:safeName(x[0]),type:"cubic",bez:[+x[1],+x[2],+x[3],+x[4]]});
+    const modes = Array.isArray(o.m)&&o.m.length ? o.m.map(n=>({name:safeName(n)})) : [{name:"default"}];
+    const intents = o.i.map(x=>{
+      // new: [name, purpose, [[dur,ease],...]]  ·  legacy: [name, dur, ease, purpose]
+      const binds = Array.isArray(x[2])
+        ? x[2].map(b=>{ const o={dur:safeName(b[0]),ease:safeName(b[1]),stagger:+b[2]||0,prop:safeName(b[3]||"all")}; if(b[4]) o.effectsEase=safeName(b[4]); if(b[5]) o.distance=safeName(b[5]); if(typeof b[6]!=="undefined" && +b[6]>=0) o.reveal=Math.max(0,Math.min(100,+b[6])); if(Array.isArray(b[7])){ o.scrub={tl:safeName(b[7][0]||"view"),range:safeName(b[7][1]||"cover"),fx:safeName(b[7][2]||"progress")}; delete o.reveal; } if(Array.isArray(b[8]) && o.reveal==null && !o.scrub){ o.vt={type:safeName(b[8][0]||"root")}; } return o; })
+        : [{dur:safeName(x[1]),ease:safeName(x[2]),stagger:0,prop:"all"}];
+      // purpose is prose (not a token name) — keep it raw (bounded), escaped at each sink
+      const purpose = String((Array.isArray(x[2]) ? x[1] : x[3]) || "").slice(0,48);
+      // pad/trim bindings so every intent has exactly one per mode
+      while(binds.length<modes.length) binds.push({...binds[binds.length-1]});
+      binds.length=modes.length;
+      return {id:id(),name:safeName(x[0]),purpose,binds};
+    });
+    if(!durations.length||!easings.length||!intents.length) throw new Error("empty scale");
+    const distances = Array.isArray(o.x)&&o.x.length
+      ? o.x.map(x=>({name:safeName(x[0]),px:Math.max(0,Math.min(1000,+x[1]||0))}))
+      : DEFAULT_DISTANCES();
+    const activeMode = Math.max(0,Math.min(modes.length-1, +o.am||0));
+    // bindings that reference a now-missing name fall back to the first slot (distance just drops)
+    const dn=new Set(durations.map(x=>x.name)), en=new Set(easings.map(x=>x.name)), xn=new Set(distances.map(x=>x.name));
+    intents.forEach(x=>x.binds.forEach(b=>{ if(!dn.has(b.dur))b.dur=durations[0].name; if(!en.has(b.ease))b.ease=easings[0].name; if(b.effectsEase&&!en.has(b.effectsEase))delete b.effectsEase; if(b.distance&&!xn.has(b.distance))delete b.distance; }));
+    return { durations, easings, intents, modes, distances, activeMode };
+  }
+
+  // base64url that survives non-ASCII names (btoa/atob exist in browsers, workers and Node ≥16)
+  const b64urlEncode = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const b64urlDecode = s => decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/"))));
+
+  // one positional section vs its default: null if identical, {f:rows} if the
+  // shape changed (rows added/removed), else {d:{idx:row}} for just the differing rows
+  function packArr(cur, def){
+    if(cur.length!==def.length) return {f:cur};
+    const delta={}; let any=false;
+    for(let i=0;i<cur.length;i++) if(JSON.stringify(cur[i])!==JSON.stringify(def[i])){ delta[i]=cur[i]; any=true; }
+    return any ? {d:delta} : null;
+  }
+  function unpackArr(packed, def){
+    if(!packed) return def;
+    if(packed.f) return packed.f;
+    const out=def.slice(); for(const k in packed.d) out[+k]=packed.d[k]; return out;
+  }
+  const SECTIONS = ["d","e","m","i","x","p"];
+  // the short encoding — only the diff from a default state (the share link)
+  function encodeDiff(state, defaults){
+    const D={};
+    if(state.am!==defaults.am) D.am=state.am;
+    for(const k of SECTIONS){ if(!state[k]||!defaults[k]) continue; const p=packArr(state[k],defaults[k]); if(p) D[k]=p; }
+    return b64urlEncode(JSON.stringify(D));
+  }
+  function expandDiff(D, defaults){              // rebuild the full state (missing/unchanged → default)
+    const out = { am:("am" in D)?D.am:defaults.am };
+    for(const k of SECTIONS) out[k] = unpackArr(D[k], defaults[k]);
+    return out;
+  }
+  // a share-link payload (full legacy/demo form, or the short diff form) → full state
+  function decodeShared(raw, defaults){
+    const o=JSON.parse(b64urlDecode(raw));
+    const full = Array.isArray(o.d) && Array.isArray(o.e) && Array.isArray(o.i);
+    return full ? o : JSON.parse(JSON.stringify(expandDiff(o, defaults)));
+  }
+  // the default state the editor diffs share links against. Must stay identical
+  // to the editor's DEFAULT_S for d/e/m/i/x/am (the bench probes `p` are editor-only).
+  const defaultState = () => serialize(defaultSystem());
+  // pull the encoded state out of anything a person might paste: a whole share
+  // link (…/#<state>), a bare hash, or the raw payload
+  function extractShared(text){
+    const s = String(text||"").trim();
+    const h = s.includes("#") ? s.slice(s.lastIndexOf("#")+1) : s;
+    return h.replace(/^tool$/,"");
+  }
+
+  // a .cadence.json document (our {cadence,name,state} wrapper or a bare state)
+  // → {name, system}. Strict about the shape — throws on anything that isn't a
+  // Cadence system, so callers can show one clear message.
+  function parseCadenceFile(text, nid){
+    const o = typeof text==="string" ? JSON.parse(text) : text;
+    const state=(o&&o.state&&typeof o.state==="object")?o.state:o;
+    const name=(o&&typeof o.name==="string"&&o.name.trim())?safeName(o.name.trim()).slice(0,40):"";
+    return { name, system: parseState(JSON.parse(JSON.stringify(state)), nid) };
+  }
+  const cadenceFile = (system, name, extra) =>
+    ({cadence:1, name:(name||"Untitled").slice(0,60), savedAt:new Date().toISOString().slice(0,10), state:Object.assign(serialize(system), extra||{})});
+
+  // ---------- the field: real design systems' motion palettes ----------
+  const TEMPLATES = {
+    "Cadence starter": {d:[["fast",150],["base",200],["slow",300],["slower",500],["xslow",800]],
+      e:[["standard",0.2,0,0.2,1],["decelerate",0,0,0.2,1],["accelerate",0.4,0,1,1],["emphasized",0.22,1,0.36,1]],
+      i:[["enter","base","emphasized","things appearing"],["exit","fast","accelerate","things leaving"],["move","slow","standard","in-place change"],["emphasized","slower","emphasized","hero moments"],["hover","fast","standard","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",4]]},
+    "Material 3 · Google": {d:[["short2",100],["short4",200],["medium2",300],["medium4",400],["long2",500],["xlong2",800]],
+      e:[["linear",0,0,1,1],["standard",0.2,0,0,1],["standard-accel",0.3,0,1,1],["standard-decel",0,0,0,1],["emph-accel",0.3,0,0.8,0.15],["emph-decel",0.05,0.7,0.1,1]],
+      i:[["enter","medium4","emph-decel","element arriving"],["exit","short4","emph-accel","element leaving"],["move","medium2","standard","in-place change"],["emphasized","long2","emph-decel","hero moment"],["hover","short2","standard","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Material 3 Expressive · Google": {d:[["short2",100],["short4",200],["medium2",300],["medium4",400],["long2",500]],
+      e:[["linear",0,0,1,1],["standard",0.2,0,0,1],["spatial-default","spring",160,15],["spatial-fast","spring",300,22],["effects","spring",200,28]],
+      i:[["enter","medium4","spatial-default","spatial spring in"],["exit","short4","standard","utility out"],["move","medium2","effects","non-bouncy change"],["emphasized","long2","spatial-default","expressive hero"],["hover","short2","standard","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "IBM Carbon": {d:[["fast-01",70],["fast-02",110],["moderate-01",150],["moderate-02",240],["slow-01",400],["slow-02",700]],
+      e:[["std-productive",0.2,0,0.38,0.9],["entrance-productive",0,0,0.38,0.9],["exit-productive",0.2,0,1,0.9],["std-expressive",0.4,0.14,0.3,1],["entrance-expressive",0,0,0.3,1],["exit-expressive",0.4,0.14,1,1]],
+      i:[["enter","moderate-01","entrance-productive","productive entrance"],["exit","moderate-01","exit-productive","productive exit"],["move","moderate-02","std-productive","on-screen change"],["emphasized","slow-01","entrance-expressive","expressive entrance"],["hover","fast-01","std-productive","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Fluent 2 · Microsoft": {d:[["ultra-fast",50],["faster",100],["fast",150],["normal",200],["gentle",250],["slow",300],["slower",400],["ultra-slow",500]],
+      e:[["linear",0,0,1,1],["easy-ease",0.33,0,0.67,1],["accelerate-mid",1,0,1,1],["decelerate-mid",0,0,0,1],["accelerate-max",0.9,0.1,1,0.2],["decelerate-max",0.1,0.9,0.2,1]],
+      i:[["enter","normal","decelerate-mid","element arriving"],["exit","fast","accelerate-mid","element leaving"],["move","normal","easy-ease","in-place change"],["emphasized","slow","decelerate-max","large travel enter"],["hover","faster","easy-ease","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Ant Design": {d:[["fast",100],["mid",200],["slow",300]],
+      e:[["ease-in-out",0.645,0.045,0.355,1],["ease-out",0.215,0.61,0.355,1],["out-circ",0.08,0.82,0.17,1],["in-out-circ",0.78,0.14,0.15,0.86],["out-quint",0.23,1,0.32,1],["in-quint",0.755,0.05,0.855,0.06],["out-back",0.12,0.4,0.29,1.46]],
+      i:[["zoom-in","mid","out-circ","zoom appear"],["zoom-out","mid","in-out-circ","zoom leave"],["slide-in","slow","out-quint","slide appear"],["move","mid","ease-in-out","in-place change"],["hover","fast","ease-out","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Tailwind CSS": {d:[["d75",75],["d100",100],["d150",150],["d200",200],["d300",300],["d500",500],["d700",700],["d1000",1000]],
+      e:[["linear",0,0,1,1],["ease-in",0.4,0,1,1],["ease-out",0,0,0.2,1],["ease-in-out",0.4,0,0.2,1]],
+      i:[["enter","d200","ease-out","element arriving"],["exit","d150","ease-in","element leaving"],["move","d300","ease-in-out","in-place change"],["default","d150","ease-in-out","default transition"],["hover","d150","ease-in-out","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Atlassian": {d:[["small",100],["medium",350],["large",700]],
+      e:[["out-bold",0,0.4,0,1],["in-out-bold",0.4,0,0,1],["in-practical",0.6,0,0.8,0.6],["out-practical",0.4,1,0.6,1]],
+      i:[["enter","medium","out-bold","element entering"],["exit","small","in-practical","element exiting"],["move","medium","in-out-bold","scaling / repositioning"],["emphasized","large","out-bold","large entrance"],["hover","small","out-practical","subtle hover / fade"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Polaris · Shopify": {d:[["d100",100],["d150",150],["d200",200],["d300",300],["d400",400],["d500",500]],
+      e:[["linear",0,0,1,1],["ease",0.25,0.1,0.25,1],["ease-in",0.42,0,1,1],["ease-out",0.19,0.91,0.38,1],["ease-in-out",0.42,0,0.58,1]],
+      i:[["enter","d200","ease-out","element arriving"],["exit","d150","ease-in","element leaving"],["move","d200","ease-in-out","in-place change"],["emphasized","d300","ease-out","emphasis"],["hover","d100","ease","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "GitHub Primer": {d:[["micro",100],["short",200],["medium",300],["long",500]],
+      e:[["linear",0,0,1,1],["ease",0.25,0.1,0.25,1],["ease-in",0.7,0.1,0.75,0.9],["ease-out",0.3,0.8,0.6,1],["ease-in-out",0.6,0,0.2,1]],
+      i:[["hover","micro","ease","pointer feedback"],["state-change","short","ease-in-out","on-screen change"],["enter","medium","ease-out","element arriving"],["exit","short","ease-in","element leaving"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+    "Adobe Spectrum": {d:[["d130",130],["d190",190],["d250",250],["d300",300],["d400",400],["d500",500]],
+      e:[["linear",0,0,1,1],["ease-in-out",0.45,0,0.4,1],["ease-in",0.5,0,1,1],["ease-out",0,0,0.4,1]],
+      i:[["enter","d250","ease-out","element arriving"],["exit","d190","ease-in","element leaving"],["move","d250","ease-in-out","in-place change"],["emphasized","d400","ease-out","emphasis"],["hover","d130","ease-out","pointer feedback"]],
+      p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
+  };
+  // the shipped templates as system snapshots, so the read can benchmark against
+  // the field ("steeper than Material's"). Real, shipped systems only.
+  function benchmarkCorpus(){
+    return Object.entries(TEMPLATES)
+      .filter(([name])=>name!=="Cadence starter")
+      .map(([name,t])=>({
+        name: name.split(" · ")[0],
+        durations: t.d.map(([n,ms])=>({name:n,ms})),
+        intents: t.i.map(([n,dur,ease])=>({name:n,binds:[{dur,ease,stagger:0,prop:"all"}]})),
+        modes:[{name:"default"}], activeMode:0,
+      }));
+  }
+
+  // ---------- deterministic fixes (the system read's one-click Apply) ----------
+  // return the name of a linear easing, adding one if the set has none
+  function ensureLinearEasing(system){
+    const lin = system.easings.find(e=>e.type==="cubic" && e.bez && Math.abs(e.bez[0])<.05 && Math.abs(e.bez[1])<.05 && Math.abs(e.bez[2]-1)<.05 && Math.abs(e.bez[3]-1)<.05);
+    if(lin) return lin.name;
+    const name=uniqueName("linear",system.easings);
+    system.easings.push({name,type:"cubic",bez:[0,0,1,1]});
+    return name;
+  }
+  // redistribute the ladder as a clean geometric progression between its own
+  // min and max (names untouched — intents reference by name). Sorted ascending
+  // first, because the unevenness check reads the ladder in array order.
+  // Endpoints are pinned; interior rungs snap to 10ms.
+  function rebalanceLadder(system){
+    const durations = system.durations;
+    if(durations.length<3) return;
+    durations.sort((a,b)=>a.ms-b.ms);
+    const lo=durations[0].ms, hi=durations[durations.length-1].ms, n=durations.length;
+    if(!(lo>0) || hi<=lo) return;
+    const r=Math.pow(hi/lo, 1/(n-1));
+    durations.forEach((d,k)=>{ d.ms = k===0 ? lo : k===n-1 ? hi : Math.max(10, Math.round(lo*Math.pow(r,k)/10)*10); });
+  }
+  // mutate `system` in place by one fix op from systemRead's `apply`. Returns
+  // true when something changed.
+  function applyFix(system, a){
+    if(!a) return false;
+    const intents = system.intents, easings = system.easings;
+    // resolve the target intent by index (stable — names aren't unique), falling
+    // back to name only if the index is missing/stale.
+    const it = (a.intentIndex!=null && intents[a.intentIndex]) ? intents[a.intentIndex]
+             : a.intent!=null ? intents.find(x=>x.name===a.intent) : null;
+    const b = it ? bindOf(system, it) : null;
+    switch(a.op){
+      case "setStagger":     if(!b) return false; b.stagger=a.ms; return true;
+      case "setDur":         if(!b || !system.durations.some(d=>d.name===a.dur)) return false; b.dur=a.dur; return true;
+      case "collapseSplit":  if(!b) return false; delete b.effectsEase; return true;
+      case "linearizeScrub": if(!b) return false; b.ease=ensureLinearEasing(system); return true;
+      case "dropEasing":     { const idx=easings.findIndex(e=>e.name===a.ease);
+        if(idx<0 || easings.length<2 || !easings.some(e=>e.name===a.into)) return false;
+        easings.splice(idx,1);
+        // re-point BOTH tracks — ease and the effects-split easing — or a split
+        // intent keeps a reference to the now-deleted curve
+        intents.forEach(x=>x.binds.forEach(bd=>{
+          if(bd.ease===a.ease) bd.ease=a.into;
+          if(bd.effectsEase===a.ease) bd.effectsEase=a.into;
+        }));
+        return true; }
+      case "rebalanceLadder": rebalanceLadder(system); return true;
+      default: return false;
+    }
+  }
+
+  return {
+    PRESETS, SPRING_DEFAULT, PROPS, TEMPLATES, SPRING_N,
+    defaultSystem, defaultState, DEFAULT_DISTANCES,
+    slug, uniqueName, safeName,
+    bezStr, springSamples, easeCSS, springCubicFallback, easeLabel,
+    dampingRatio, springToBounce, bounceToSpring, bindOf,
+    serialize, parseState, b64urlEncode, b64urlDecode, packArr, unpackArr,
+    encodeDiff, expandDiff, decodeShared, extractShared, parseCadenceFile, cadenceFile,
+    benchmarkCorpus, ensureLinearEasing, rebalanceLadder, applyFix,
+  };
+});
+
+</script>
+<script>/* system-read.js */
+/* Cadence — the opinion layer, as a pure module.
+ *
+ * `systemRead(system)` is the whole "system read" with the DOM removed: it takes
+ * an explicit snapshot of a motion system and returns ranked, structured
+ * findings. No globals, no document — so the exact same critique runs three
+ * ways: in the app (cadence.js calls it and renders the result), in a headless
+ * unit test (tests/smoke31.mjs requires it directly), and — the roadmap goal —
+ * behind a serverless endpoint or MCP wrapper where a CI step POSTs a system
+ * and gets its warnings back ("block the build if exit is slower than enter").
+ *
+ * Input  — system: {
+ *   durations: [{name, ms}], distances: [{name, px}],
+ *   easings:   [{name, type:"cubic"|"spring", bez?, spring?{stiffness,damping}}],
+ *   intents:   [{name, purpose?, binds:[{dur, ease, stagger?, prop?, distance?,
+ *                effectsEase?, reveal?, scrub?, vt?}]}],
+ *   modes?: [{name}], activeMode?: number }
+ *
+ * Output — [{ status:"ok"|"warn", sev:0..3, icon, msg, fix|null }], sorted
+ *   worst-first (higher sev leads; stable within a tier). `sev` is the ranking
+ *   knob every consumer shares: 3 a real defect, 2 a warning, 1 a nitpick,
+ *   0 an all-clear. `fix` is a one-line prescription for the warns — the layer
+ *   stops at diagnosis no longer.
+ *
+ * UMD-ish: assigns module.exports under Node, else globalThis.CadenceSystemRead.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else (root || globalThis).CadenceSystemRead = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  // severity → the icon the app has always used, so the visual read is unchanged
+  const OK = 0, NIT = 1, WARN = 2, DEFECT = 3;
+  const iconFor = { 0: "✓", 1: "~", 2: "!", 3: "≠" };
+
+  // a self-contained resolve context bound to ONE system snapshot (no globals)
+  function makeCtx(system) {
+    const durations = system.durations || [];
+    const distances = system.distances || [];
+    const easings   = system.easings   || [];
+    const intents   = system.intents   || [];
+    const modes     = system.modes     || [{ name: "default" }];
+    const activeMode = system.activeMode || 0;
+    const durMs  = name => { const d = durations.find(x => x.name === name); return d ? +d.ms : (durations[0] ? +durations[0].ms : 0); };
+    const distPx = name => { const d = distances.find(x => x.name === name); return d ? +d.px : null; };
+    const easeObj = name => easings.find(e => e.name === name) || easings[0];
+    const bindOf = it => it.binds[Math.min(activeMode, it.binds.length - 1)] || it.binds[0];
+    return { durations, distances, easings, intents, modes, activeMode, durMs, distPx, easeObj, bindOf };
+  }
+
+  // is a cubic curve effectively the linear ramp? (used by the scrub check)
+  const isLinearBez = b => b && Math.abs(b[0]) < .05 && Math.abs(b[1]) < .05 && Math.abs(b[2] - 1) < .05 && Math.abs(b[3] - 1) < .05;
+
+  const median = xs => { if (!xs.length) return null; const s = xs.slice().sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  // sample a damped spring (mass 1) to N points over its own settle time, 0→1 —
+  // the same shape the app exports as CSS linear(). Two springs are compared by
+  // their rendered curves (not raw stiffness/damping), because an absolute
+  // damping gap means very different things at high vs low damping.
+  function sampleSpring(sp, N) {
+    N = N || 24;
+    const k = Math.max(1, +sp.stiffness || 170), c = Math.max(0, +sp.damping || 12), w0 = Math.sqrt(k);
+    const zeta = c / (2 * Math.sqrt(k));
+    const T = zeta > 0 ? Math.min(10, Math.max(0.15, Math.log(220) / (zeta * w0))) : 6;
+    const out = [];
+    for (let i = 0; i < N; i++) {
+      const t = (i / (N - 1)) * T; let x;
+      if (zeta < 1) { const wd = w0 * Math.sqrt(1 - zeta * zeta); x = 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t)); }
+      else if (zeta < 1.0001) { x = 1 - Math.exp(-w0 * t) * (1 + w0 * t); }
+      else { const wd = w0 * Math.sqrt(zeta * zeta - 1); x = 1 - Math.exp(-zeta * w0 * t) * (Math.cosh(wd * t) + (zeta * w0 / wd) * Math.sinh(wd * t)); }
+      out.push(x);
+    }
+    out[0] = 0; out[N - 1] = 1;
+    return out;
+  }
+  // mean absolute difference between two springs' rendered curves (0 = identical)
+  const springCurveDist = (a, b) => { const sa = sampleSpring(a), sb = sampleSpring(b); let s = 0; for (let i = 0; i < sa.length; i++) s += Math.abs(sa[i] - sb[i]); return s / sa.length; };
+
+  // A few order-invariant scalars that summarise a system's *character* — enough
+  // to benchmark it against real design systems (the comparative read). `growth`
+  // is the geometric-mean step of the duration ladder ((max/min)^(1/(rungs-1))),
+  // i.e. "grows ~1.5× per step"; `medianIntentMs` is the tempo the system
+  // actually animates at (median of the resolved intent durations).
+  function fingerprint(system) {
+    const ctx = makeCtx(system);
+    const { durations, intents, durMs, bindOf } = ctx;
+    const ms = durations.map(d => +d.ms).filter(x => x > 0);
+    const rungs = ms.length;
+    const minMs = rungs ? Math.min(...ms) : 0, maxMs = rungs ? Math.max(...ms) : 0;
+    const growth = rungs >= 2 && minMs > 0 ? Math.pow(maxMs / minMs, 1 / (rungs - 1)) : null;
+    const medianIntentMs = median(intents.map(it => durMs(bindOf(it).dur)).filter(x => x > 0));
+    return { rungs, minMs, maxMs, growth, medianIntentMs };
+  }
+
+  function systemRead(system, opts) {
+    const ctx = makeCtx(system);
+    const { durations, easings, intents, durMs, distPx, easeObj, bindOf } = ctx;
+    const out = [];
+    // `apply` (optional) is a machine-readable version of `fix`: a one-click
+    // operation the app can run to actually make the change. Params reference
+    // scale slots by NAME (not index) so a fix survives reordering. Deterministic
+    // fixes carry one; genuinely ambiguous ones (which knob?) stay text-only.
+    // each finding carries a scorecard category (set per check below), so a
+    // score/scorecard can group findings by dimension without re-deriving them.
+    let cat = "robustness";
+    const push = (status, sev, msg, fix, apply) => out.push({ status, sev, icon: iconFor[sev], msg, fix: fix || null, apply: apply || null, cat });
+    // largest ladder rung strictly below / at-most a duration — used to pick a
+    // concrete target when a fix means "drop onto a shorter step".
+    const rungAtMost = ms => { const c = ctx.durations.filter(d => +d.ms <= ms).sort((a, b) => b.ms - a.ms)[0]; return c ? c.name : null; };
+    // apply ops target an intent by INDEX, not just name — intent names aren't
+    // unique (two "custom" intents, or a rename), so a name lookup could hit the
+    // wrong one. Index is stable between rendering a finding and applying it (any
+    // model change re-runs the read). Name is kept for the label/aria only.
+    const idxOf = it => intents.indexOf(it);
+
+    // 0. duplicate names — token exports key custom-property and object names
+    //    straight off each scale's `name` (--motion-<name>-*, { <name>: … }), so a
+    //    repeated name silently collides: the later declaration overwrites the
+    //    earlier in the generated CSS/TS/Tailwind and a token quietly vanishes.
+    //    The editor now dedupes on add, but an imported or hand-edited system can
+    //    still carry a clash. Which one to rename is genuinely ambiguous → text
+    //    fix, no one-click apply.
+    // the collision belongs to the DIMENSION it corrupts, so the scorecard flags
+    // "Duration ladder" / "Easing set" rather than hiding it under Robustness.
+    const scaleCat = { duration: "ladder", easing: "easing", distance: "budget", intent: "robustness" };
+    const scales = [["duration", durations], ["easing", easings], ["distance", ctx.distances], ["intent", intents]];
+    for (const [kind, arr] of scales) {
+      const seen = new Set(); let clash = null;
+      for (const x of (arr || [])) { const n = x && x.name; if (n == null) continue; if (seen.has(n)) { clash = n; break; } seen.add(n); }
+      if (clash != null) {
+        cat = scaleCat[kind] || "robustness";
+        push("warn", WARN, `Two ${kind}s are both named “${clash}”. Exported token names key off these, so the duplicate silently overwrites the first — a token quietly drops out of the CSS/TS output.`, `Rename one of the “${clash}” ${kind}s so the exported names don't collide.`);
+        break;   // one clash is enough to prompt the fix; the re-read surfaces the next
+      }
+    }
+
+    // 1. ladder evenness — needs ≥2 steps to form a ratio; guard the empty/one
+    //    case so a single-rung ladder can't produce NaN (was a latent bug).
+    cat = "ladder";
+    if (durations.length >= 2) {
+      const ratios = durations.slice(1).map((d, i) => +d.ms / +durations[i].ms);
+      const spread = Math.max(...ratios) / Math.min(...ratios);
+      if (spread > 1.9) push("warn", NIT, `Your duration ladder is uneven — step ratios run ${Math.min(...ratios).toFixed(2)}× to ${Math.max(...ratios).toFixed(2)}×. A ladder that grows at a steadier rate feels more like one scale.`, "Even out the ladder to a constant step.", { op: "rebalanceLadder" });
+      else push("ok", OK, "Duration ladder grows at a fairly even rate — it reads as one considered scale.");
+    }
+
+    // 2. easing redundancy — cubic curves compared by control points; springs
+    //    compared by physics (near-equal stiffness/damping), so a duplicate
+    //    spring no longer slips through the cubic-only test.
+    cat = "easing";
+    let dup = null;
+    for (let a = 0; a < easings.length && !dup; a++) for (let b = a + 1; b < easings.length && !dup; b++) {
+      const ea = easings[a], eb = easings[b];
+      if (ea.bez && eb.bez) {
+        const d = ea.bez.reduce((s, v, k) => s + Math.abs(v - eb.bez[k]), 0);
+        if (d < 0.15) dup = [ea.name, eb.name];
+      } else if (ea.type === "spring" && eb.type === "spring" && ea.spring && eb.spring) {
+        // compare rendered curves — a small absolute damping gap can still be a
+        // large change at low damping (160/2 vs 160/3 is a 50% shift).
+        if (springCurveDist(ea.spring, eb.spring) < 0.03) dup = [ea.name, eb.name];
+      }
+    }
+    if (dup) push("warn", WARN, `“${dup[0]}” and “${dup[1]}” are nearly identical curves. A tight easing set is easier to apply consistently — trim one.`, `Delete “${dup[1]}” and point its users at “${dup[0]}”.`, { op: "dropEasing", ease: dup[1], into: dup[0] });
+    // only assess the easing set when there's actually one — a system with no
+    // easings (e.g. a duration-only paste) has nothing to praise here, and must
+    // NOT read as an assessed dimension (else the score awards a false A).
+    else if (easings.length) push("ok", OK, `${easings.length} distinct easings — a lean, legible set.`);
+
+    // 3. enter/exit asymmetry
+    cat = "asymmetry";
+    const en = intents.find(x => /enter|open|in$/i.test(x.name)), ex = intents.find(x => /exit|close|out$/i.test(x.name));
+    if (en && ex) {
+      const de = durMs(bindOf(en).dur), dx = durMs(bindOf(ex).dur);
+      // pick a rung at least 40ms under the enter, so applying it actually clears
+      // the asymmetry threshold (a rung only 10ms below would just re-trip the
+      // near-equal branch). No qualifying rung → no one-click fix.
+      const quicker = rungAtMost(de - 40);
+      const exFix = quicker ? { op: "setDur", intent: ex.name, intentIndex: idxOf(ex), dur: quicker } : null;
+      if (Math.abs(de - dx) < 40) push("warn", WARN, `“${en.name}” and “${ex.name}” resolve to near-equal durations (${de}/${dx}ms). Real motion is asymmetric — exits should be quicker so leaving feels decisive.`, "Drop the exit onto a shorter duration than the enter.", exFix);
+      else if (dx < de) push("ok", OK, `“${ex.name}” (${dx}ms) is quicker than “${en.name}” (${de}ms) — leaving feels decisive.`);
+      else push("warn", DEFECT, `“${ex.name}” (${dx}ms) is slower than “${en.name}” (${de}ms). The user already chose to dismiss; a slow exit drags.`, "Swap the exit onto a duration below the enter's.", exFix);
+    }
+
+    // 4. long-duration budget
+    cat = "budget";
+    const longIntent = intents.find(x => durMs(bindOf(x).dur) > 550);
+    if (longIntent) {
+      const under = rungAtMost(550);
+      const longFix = (under && under !== bindOf(longIntent).dur) ? { op: "setDur", intent: longIntent.name, intentIndex: idxOf(longIntent), dur: under } : null;
+      push("warn", WARN, `“${longIntent.name}” resolves to ${durMs(bindOf(longIntent).dur)}ms. Past ~550ms motion starts to feel like waiting — reserve the top of the ladder for large travel only.`, "Move it down the ladder unless it covers a long distance.", longFix);
+    }
+
+    // 5. stagger budget (measured against a 5-item list)
+    cat = "budget";
+    const staggered = intents.filter(x => +bindOf(x).stagger > 0).sort((a, b) => +bindOf(b).stagger - +bindOf(a).stagger)[0];
+    if (staggered) {
+      const st = +bindOf(staggered).stagger, lead = st * 4;
+      if (lead > 500) push("warn", WARN, `“${staggered.name}” staggers ${st}ms — across a 5-item list the last item waits ${lead}ms to even start. Long staggers make lists drag; keep the lead under ~500ms.`, "Lower the stagger so a 5-item lead stays under ~500ms.", { op: "setStagger", intent: staggered.name, intentIndex: idxOf(staggered), ms: 120 });
+      else push("ok", OK, `“${staggered.name}” staggers ${st}ms — a 5-item list cascades over ${lead}ms, brisk enough to read as one gesture.`);
+    }
+
+    // 6. spatial/effects split that hasn't diverged is just noise
+    cat = "easing";
+    const idleSplit = intents.find(x => { const b = bindOf(x); return b.effectsEase && b.effectsEase === b.ease; });
+    if (idleSplit) push("warn", NIT, `“${idleSplit.name}” is split into spatial · effects but both use the same easing. Diverge them (e.g. a spring for position, a flat curve for opacity) or collapse the split.`, "Give the effects track its own easing, or collapse the split.", { op: "collapseSplit", intent: idleSplit.name, intentIndex: idxOf(idleSplit) });
+
+    // 7. distance / velocity — only when an intent opts into a travel distance
+    cat = "budget";
+    const withDist = intents.map(x => { const b = bindOf(x); if (!b.distance) return null;
+      const px = distPx(b.distance); if (px == null) return null;
+      const ms = durMs(b.dur); return { name: x.name, px, ms, v: px / Math.max(1, ms) }; }).filter(Boolean);
+    if (withDist.length) {
+      const fast = withDist.slice().sort((a, b) => b.v - a.v)[0];
+      const slow = withDist.slice().sort((a, b) => a.v - b.v)[0];
+      if (fast.v > 5) push("warn", WARN, `“${fast.name}” covers ${fast.px}px in ${fast.ms}ms — that's ${fast.v.toFixed(1)}px/ms, fast enough to read as a jump rather than a move. Slow it down or shorten the travel.`, "Lengthen the duration or shorten the distance.");
+      else if (slow.v < 0.4 && slow.px >= 64) push("warn", NIT, `“${slow.name}” crawls ${slow.px}px over ${slow.ms}ms (${slow.v.toFixed(2)}px/ms). Long, slow travel reads as sluggish — tighten the duration or the distance.`, "Tighten the duration or the distance.");
+      else push("ok", OK, `Travel speeds read naturally — “${fast.name}” moves ${fast.px}px in ${fast.ms}ms (${fast.v.toFixed(1)}px/ms), in the range the eye tracks as motion.`);
+    }
+
+    // 8. scroll reveals — only when an intent opts in (keeps the default read quiet)
+    cat = "robustness";
+    const revIntents = intents.filter(x => typeof bindOf(x).reveal === "number");
+    if (revIntents.length) {
+      const revStag = revIntents.find(x => +bindOf(x).stagger > 0);
+      if (revStag) push("warn", NIT, `“${revStag.name}” is a scroll reveal carrying a ${+bindOf(revStag).stagger}ms stagger. Native scroll-driven gives each item its own timeline, so the stagger only lands in the JS fallback — the two paths won't look identical. Drop the stagger, or accept the split.`, "Drop the stagger for a consistent native/JS reveal.", { op: "setStagger", intent: revStag.name, intentIndex: idxOf(revStag), ms: 0 });
+      else push("ok", OK, `${revIntents.length} scroll reveal${revIntents.length > 1 ? "s" : ""} — exported as native CSS scroll-driven with an IntersectionObserver fallback for browsers without it (Firefox today).`);
+    }
+
+    // 9. scroll scrubs — flag non-linear easing (scrub speed then fights the scroll)
+    cat = "robustness";
+    const scrubIntents = intents.filter(x => bindOf(x).scrub);
+    if (scrubIntents.length) {
+      const nonLin = scrubIntents.find(x => { const e = easeObj(bindOf(x).ease); return !(e && e.bez && isLinearBez(e.bez)); });
+      if (nonLin) push("warn", NIT, `“${nonLin.name}” scrubs with a non-linear easing — the motion speeds up and slows down against your scroll. That reads as intentional for a reveal-style scrub, but parallax/progress usually want a linear curve for a true 1:1 feel.`, "Use a linear curve for a true 1:1 scrub.", { op: "linearizeScrub", intent: nonLin.name, intentIndex: idxOf(nonLin) });
+      else push("ok", OK, `${scrubIntents.length} scroll scrub${scrubIntents.length > 1 ? "s" : ""} — native scroll-driven (no duration; the range is the axis) with a scroll-position fallback for browsers without it.`);
+    }
+
+    // 10. view transitions — opt-in; VT's only knobs are duration + easing
+    cat = "robustness";
+    const vtIntents = intents.filter(x => bindOf(x).vt);
+    if (vtIntents.length) push("ok", OK, `${vtIntents.length} view transition${vtIntents.length > 1 ? "s" : ""} — same-document VT is Baseline (Chrome/Edge 111+, Safari 18+, Firefox 144+). The recipe feature-detects startViewTransition and honours reduced-motion, so unsupported browsers just swap instantly.`);
+
+    // 11. reduced-motion mode that does nothing — opt-in (only fires once a
+    //     "reduced" mode exists), so the default read stays quiet. A reduced
+    //     mode whose every binding equals the default mode is dead weight. The
+    //     comparison always reads bind 0 vs bind rmi, so it holds regardless of
+    //     which mode is active (including while the reduced mode itself is being
+    //     edited).
+    cat = "robustness";
+    const rmi = ctx.modes.findIndex(m => m.name === "reduced");
+    if (rmi >= 0) {
+      // compare RESOLVED values, not token names — a reduced binding that points
+      // at a differently-named token which resolves to the same ms / same curve
+      // (e.g. two rungs dragged to the same value) doesn't actually calm anything.
+      const easeSig = name => { const e = easeObj(name); return e ? (e.type === "spring" ? `s:${e.spring && e.spring.stiffness}/${e.spring && e.spring.damping}` : `c:${(e.bez || []).join(",")}`) : String(name); };
+      const changes = intents.some(it => {
+        const base = it.binds[0], r = it.binds[Math.min(rmi, it.binds.length - 1)];
+        if (!base || !r) return false;
+        return durMs(r.dur) !== durMs(base.dur) || easeSig(r.ease) !== easeSig(base.ease) || (+r.stagger || 0) !== (+base.stagger || 0);
+      });
+      if (!changes) push("warn", NIT, `Your “reduced” mode resolves to the same durations, easings and staggers as the default — it won't calm anything for users who ask for less motion.`, "Shorten or flatten its bindings, or drop the mode.");
+    }
+
+    // 12. the comparative read — measure this system against a corpus of real
+    //     design systems ("your ladder is steeper than Material's"). This is the
+    //     "reverse-engineer the art direction" angle: the critique stops judging
+    //     in a vacuum and positions the system in the field. Opt-in — only runs
+    //     when a corpus is supplied, so the headless default read is unchanged.
+    //     Each corpus entry is a named system snapshot: {name, durations, intents}.
+    cat = "field";
+    const corpus = (opts && opts.corpus) || [];
+    if (corpus.length) {
+      const mine = fingerprint(system);
+      const refs = corpus.map(c => ({ name: c.name, fp: fingerprint(c) }));
+      const nearestBy = (pick, val) => refs.filter(r => pick(r.fp) != null)
+        .slice().sort((a, b) => Math.abs(pick(a.fp) - val) - Math.abs(pick(b.fp) - val)).slice(0, 3);
+
+      // ladder growth vs the field
+      const withG = refs.filter(r => r.fp.growth != null);
+      if (mine.growth != null && withG.length >= 3) {
+        const gs = withG.map(r => r.fp.growth), lo = Math.min(...gs), hi = Math.max(...gs), g = mine.growth;
+        const nameG = r => `${r.name} ${r.fp.growth.toFixed(1)}×`;
+        if (g > hi * 1.02) {
+          const steep = withG.slice().sort((a, b) => b.fp.growth - a.fp.growth)[0];
+          push("warn", NIT, `Your duration ladder grows ~${g.toFixed(1)}× per step — steeper than every reference system (the steepest, ${nameG(steep)}). Steep ladders jump between tempos and skip the middle.`, "Add an intermediate rung, or flatten the top of the ladder.");
+        } else if (g < lo * 0.98) {
+          const flat = withG.slice().sort((a, b) => a.fp.growth - b.fp.growth)[0];
+          push("warn", NIT, `Your duration ladder grows ~${g.toFixed(1)}× per step — flatter than every reference system (the flattest, ${nameG(flat)}). Steps this close together can read as redundant.`, "Widen the ladder, or drop a rung.");
+        } else {
+          push("ok", OK, `Your duration ladder grows ~${g.toFixed(1)}× per step — in the range real systems use (${nearestBy(fp => fp.growth, g).map(nameG).join(", ")}).`);
+        }
+      }
+
+      // overall tempo (typical resolved intent duration) vs the field
+      const meds = refs.map(r => r.fp.medianIntentMs).filter(x => x != null);
+      if (mine.medianIntentMs != null && meds.length >= 3) {
+        const lo = Math.min(...meds), hi = Math.max(...meds), m = Math.round(mine.medianIntentMs);
+        const nameM = r => `${r.name} ${Math.round(r.fp.medianIntentMs)}ms`;
+        if (mine.medianIntentMs > hi) push("ok", OK, `Your system's typical intent runs ${m}ms — more leisurely than the field (the slowest reference sits at ${Math.round(hi)}ms). A deliberate choice; keep an eye on the duration budget.`);
+        else if (mine.medianIntentMs < lo) push("ok", OK, `Your system's typical intent runs ${m}ms — snappier than the field (the quickest reference sits at ${Math.round(lo)}ms).`);
+        else push("ok", OK, `Your system's typical intent runs ${m}ms — right in the field's range (${nearestBy(fp => fp.medianIntentMs, mine.medianIntentMs).map(nameM).join(", ")}).`);
+      }
+    }
+
+    // rank worst-first, stable within a severity tier (preserves check order)
+    return out.map((f, i) => ({ f, i })).sort((a, b) => b.f.sev - a.f.sev || a.i - b.i).map(x => x.f);
+  }
+
+  // The composite verdict. systemRead answers "what's wrong, ranked"; this folds
+  // those findings into a single "is this good?" — a 0-100 score + letter grade —
+  // plus a per-dimension scorecard, so the read can lead with an answer instead of
+  // a scrolling list. Deterministic and DOM-free like systemRead; pass its
+  // already-computed findings via opts.findings to avoid a second pass.
+  const CATS = [
+    ["ladder", "Duration ladder"], ["easing", "Easing set"], ["asymmetry", "Enter / exit"],
+    ["budget", "Duration budgets"], ["field", "Vs the field"], ["robustness", "Robustness"],
+  ];
+  // a warn costs points by severity; ok findings are free. Tuned so a real
+  // defect bites and warnings walk the score down through the bands.
+  const PENALTY = { 1: 5, 2: 12, 3: 22 };
+  function scoreSystem(system, opts) {
+    const findings = (opts && opts.findings) || systemRead(system, opts);
+    let score = 100;
+    for (const f of findings) if (f.status === "warn") score -= (PENALTY[f.sev] || 8);
+    score = Math.max(0, Math.min(100, score));
+    const warns = findings.filter(f => f.status === "warn").length;
+    // A demands an all-clear read of an ACTUALLY-ASSESSED system. Coverage is read
+    // off the findings (scoreSystem may be handed findings with no system): the
+    // ladder check only runs with ≥2 rungs and easing with ≥1, so a degenerate
+    // import (one duration, one easing) produces no ladder finding — that's
+    // "too thin to judge", not "flawless". Don't hand it an A · 100.
+    const assessed = new Set(findings.map(f => f.cat));
+    const coreCovered = assessed.has("ladder") && assessed.has("easing");
+    // A is all-clear AND assessed; anything flagged (even one nitpick) reads at
+    // most B, so the header verdict never says "A · 1 to review".
+    const grade = (warns === 0 && coreCovered) ? "A"
+      : score >= 75 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "E";
+    const summary = warns > 0
+      ? `${warns} thing${warns > 1 ? "s" : ""} to review.`
+      : coreCovered
+        ? "No warnings — the system reads as considered throughout."
+        : "Too little system to fully assess — a confident read needs both a duration ladder (2+ rungs) and an easing set.";
+    // per-dimension: the worst finding in each category present (a warn outranks
+    // an ok; higher sev leads), so the scorecard shows where to look.
+    const categories = CATS.map(([key, label]) => {
+      const fs = findings.filter(f => f.cat === key);
+      if (!fs.length) return null;
+      const worst = fs.slice().sort((a, b) =>
+        (b.status === "warn") - (a.status === "warn") || b.sev - a.sev)[0];
+      return { key, label, status: worst.status, sev: worst.status === "warn" ? worst.sev : 0, icon: worst.icon, note: worst.msg };
+    }).filter(Boolean);
+    return { score, grade, summary, warns, total: findings.length, categories };
+  }
+
+  // Read SOMEONE ELSE's palette. A tolerant scanner that pulls named motion
+  // tokens out of raw text — CSS custom properties (`--dur-fast: 150ms`,
+  // `--ease: cubic-bezier(...)`), a tokens.json / Style-Dictionary tree
+  // (`"fast": "150ms"`), or a Tailwind theme fragment (`fast: '150ms'`) — into the
+  // snapshot shape systemRead consumes, so the exact same critique runs over a
+  // third-party system ("reverse-engineer the art direction"). Deliberately
+  // lenient and read-only: it extracts NAMED duration/easing definitions and
+  // ignores everything else; no eval, no DOM. Returns null when nothing parses.
+  const EASE_KW = { ease: [.25, .1, .25, 1], "ease-in": [.42, 0, 1, 1], "ease-out": [0, 0, .58, 1], "ease-in-out": [.42, 0, .58, 1], linear: [0, 0, 1, 1] };
+  function parsePalette(text) {
+    text = String(text == null ? "" : text);
+    // Cadence's own exports emit resolved semantic-intent rows inline-marked
+    // `… , // intent` (and `// per-item stagger`) alongside the primitives. Those
+    // are aliases of the ladder/easing set, not new tokens — counting them would
+    // double the ladder and flag phantom duplicate easings. Drop just the MARKED
+    // declaration (the `name: value` immediately before the marker) + its comment,
+    // not the whole line, so compact rows keep any primitives that precede it. Run
+    // FIRST, before the comment strip removes the marker. A quoted value is taken
+    // whole so a cubic-bezier's inner commas don't cut it short.
+    text = text.replace(/[A-Za-z0-9][\w-]*\s*["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^,;{}\n/]*)\s*,?\s*\/\/\s*(?:intent|per-item stagger)\b[^\n]*/gi, "");
+    // strip comments first, so disabled/legacy tokens (`/* --old: 3000ms; */`,
+    // a `//`-commented line) don't join the live read. `//` only when it starts a
+    // token (line start / after whitespace), so URLs like https:// survive.
+    text = text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/[^\n]*/g, "$1 ");
+    // collapse DTCG *typed* values to their string form first: a duration object
+    // `{ value: 150, unit: "ms" }` → `150ms`, and a cubicBezier array
+    // `$value: [.2,0,.2,1]` → `cubic-bezier(.2,0,.2,1)`. Operates on the innermost
+    // brace block, so `fast: { $value: { value: 150, unit: "ms" } }` becomes
+    // `fast: { $value: 150ms }`, which the string flatten below then reads.
+    text = text.replace(/\{[^{}]*\}/g, block => {
+      const num = block.match(/\$?value\s*["']?\s*[:=]\s*["']?\s*(\d*\.?\d+)/i);
+      const unit = block.match(/unit\s*["']?\s*[:=]\s*["']?\s*(ms|s)\b/i);
+      if (num && unit) return ` ${num[1]}${unit[1].toLowerCase()} `;
+      const arr = block.match(/\$?value\s*["']?\s*[:=]\s*\[\s*([-\d.,\s]+)\]/i);
+      if (arr) { const n = arr[1].split(",").map(x => parseFloat(x)); if (n.length === 4 && n.every(x => !isNaN(x))) return ` cubic-bezier(${n.join(",")}) `; }
+      return block;
+    });
+    // flatten Style-Dictionary / DTCG leaves — `fast: { value: "150ms", type… }` —
+    // to `fast: 150ms`, so the read keys off the OUTER token name, not the inner
+    // `value` property (nested braces mean the innermost leaf matches first).
+    text = text.replace(/([A-Za-z0-9][\w-]*)\s*["']?\s*[:=]\s*\{([^{}]*)\}/g, (whole, key, body) => {
+      const v = body.match(/\$?value\s*["']?\s*[:=]\s*["']?\s*(cubic-bezier\s*\([^)]*\)|\d*\.?\d+\s*m?s|ease-in-out|ease-in|ease-out|ease|linear)/i);
+      return v ? `${key}: ${v[1]} ` : whole;
+    });
+    // drop whole delay/stagger SECTIONS (e.g. Tailwind's `transitionDelay: { … }`,
+    // or a nested `delay: { modal: { short: "500ms" } }`) — their leaf keys are
+    // often numeric/semantic, so the per-name skip below can't catch them, and
+    // delays/staggers aren't ladder rungs. Brace-aware so nested bodies go too.
+    text = (function dropSections(s) {
+      const re = /[\w-]*(?:delay|stagger)[\w-]*\s*["']?\s*[:=]\s*\{/gi;
+      let m;
+      while ((m = re.exec(s))) {
+        let depth = 1, j = re.lastIndex;
+        while (j < s.length && depth > 0) { const c = s[j++]; if (c === "{") depth++; else if (c === "}") depth--; }
+        s = s.slice(0, m.index) + " " + s.slice(j);
+        re.lastIndex = m.index + 1;
+      }
+      return s;
+    })(text);
+    const cleanName = raw => (raw || "").replace(/^[-\s"'.]+|[-\s"',;]+$/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "token";
+    const durs = [], eas = [];
+    let m;
+    // <name> [quote] :|= [quote] <value> — the optional quote between the name
+    // and the separator lets JSON keys ("fast": …) parse alongside CSS vars
+    // (--fast: …) and JS literals (fast: …).
+    // the name may start with a digit — Tailwind's duration scale uses numeric
+    // keys ('75': '75ms'). cleanName() sanitises whatever is captured.
+    const NV = `([A-Za-z0-9][\\w-]*)\\s*["']?\\s*[:=]\\s*["']?\\s*`;
+    // durations: value is <number>(ms|s). CSS units are ASCII case-insensitive,
+    // so `100MS` / `.3S` must parse too — hence the `i` flag + lowercased unit.
+    const dre = new RegExp(NV + `(\\d*\\.?\\d+)\\s*(ms|s)\\b`, "gi");
+    while ((m = dre.exec(text))) {
+      // Skip non-primitive time values: stagger/delay (any name), and a leaf
+      // named exactly `duration` — the latter is a resolved SEMANTIC token's
+      // property (`enter: { duration: "200ms" }`), not a scale rung. A primitive
+      // carries a scale in its name (`duration-fast`, `fast`), so the anchored
+      // match leaves those alone.
+      if (/stagger|delay/i.test(m[1]) || /^(?:transition-?|animation-?|motion-?|css-?)?duration$/i.test(m[1])) continue;
+      let ms = parseFloat(m[2]) * (m[3].toLowerCase() === "s" ? 1000 : 1);
+      if (!(ms > 0) || ms > 60000) continue;                 // skip 0s and absurd values
+      durs.push({ name: cleanName(m[1]), ms: Math.round(ms) });
+    }
+    // easings: value is cubic-bezier(a,b,c,d) or a named CSS timing keyword. The
+    // (?![\w-]) after a keyword stops "linear" matching inside "linear-gradient".
+    const ere = new RegExp(NV + `(cubic-bezier\\s*\\([^)]*\\)|(?:ease-in-out|ease-in|ease-out|ease|linear)(?![\\w-]))`, "gi");
+    while ((m = ere.exec(text))) {
+      // a leaf named exactly `easing`/`timing-function` is a semantic token's
+      // property (`enter: { easing: "ease-out" }`), not a named curve in the set.
+      if (/^(?:transition-?|animation-?|motion-?|css-?)?(?:easing|timing-?function)$/i.test(m[1])) continue;
+      let bez = null;
+      const cb = m[2].match(/cubic-bezier\s*\(([^)]*)\)/i);
+      if (cb) { const n = cb[1].split(",").map(x => parseFloat(x)); if (n.length === 4 && n.every(x => !isNaN(x))) bez = n; }
+      else { const kw = EASE_KW[m[2].toLowerCase()]; if (kw) bez = kw.slice(); }
+      if (bez) eas.push({ name: cleanName(m[1]), type: "cubic", bez });
+    }
+    if (!durs.length && !eas.length) return null;
+    // a repeated source name is the CSS cascade / a JS object-key override — the
+    // LAST occurrence wins, not a new `-2` rung. Collapse by name, keeping the last.
+    const lastByName = arr => { const m = new Map(); for (const x of arr) m.set(x.name, x); return [...m.values()]; };
+    const durations = lastByName(durs).sort((a, b) => a.ms - b.ms);
+    const easings = lastByName(eas);
+    // no intents come out of a raw token dump — the read assesses the primitives
+    // (ladder, easing set) and the comparative fingerprint, and stays quiet on the
+    // intent-level checks it has no data for.
+    return { durations, distances: [], easings, intents: [], modes: [{ name: "default" }], activeMode: 0 };
+  }
+
+  return { systemRead, scoreSystem, fingerprint, parsePalette, iconFor };
+});
+
+</script>
+<script>/* mapping.js */
+/* Cadence ↔ Figma variables — the plugin's mapping, as a pure module.
+ *
+ * Two directions, both plain data in → plain data out (no `figma` global), so
+ * they run in the plugin UI and in a headless unit test alike:
+ *
+ *   fromFigma(inventory)            → { system, binding, report }
+ *     Reads a file's motion variables into a Cadence system the system read can
+ *     critique. Works on variables Cadence wrote AND on hand-made ones: raw
+ *     TIMING / EASING / FLOAT values become primitives, aliased variables become
+ *     intents (grouped by name: `enter/duration` + `enter/ease` → intent "enter").
+ *     `binding` remembers which Figma variable each token came from, so a fix
+ *     can be written back into the person's own variables.
+ *
+ *   planWrite(system, inventory, binding?) → { ops, summary }
+ *     The minimal set of variable operations that makes the file match `system`:
+ *     update the variables a token came from (binding), create what's new — in
+ *     Cadence's own "Motion · primitives" / "Motion · intents" collections when
+ *     there's nowhere better — and delete only stale variables inside
+ *     collections Cadence owns. Never deletes a variable the person made.
+ *
+ * The main thread (code.js) only gathers the inventory and executes ops.
+ *
+ * inventory = {
+ *   collections: [{ id, name, modes:[{modeId,name}], defaultModeId, cadence:"" | "primitives" | "intents" }],
+ *   variables:   [{ id, name, collectionId, resolvedType:"TIMING"|"EASING"|"FLOAT",
+ *                   valuesByMode:{ [modeId]: value | {type:"VARIABLE_ALIAS", id} },
+ *                   description, cadence:"" | JSON string }],
+ * }
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../../cadence-model.js"));
+  else (root || globalThis).CadenceFigma = factory((root || globalThis).CadenceModel);
+})(typeof globalThis !== "undefined" ? globalThis : this, function (M) {
+  "use strict";
+
+  const PRIM_NAME = "Motion · primitives";
+  const INTENT_NAME = "Motion · intents";
+  const PRIM_MODE = "value";
+
+  const isAlias = v => !!(v && typeof v === "object" && v.type === "VARIABLE_ALIAS");
+  const msOf = sec => Math.round((+sec || 0) * 1000);
+  const round3 = x => Math.round(x * 1000) / 1000;
+  const parseJSON = s => { try { return s ? JSON.parse(s) : null; } catch (_) { return null; } };
+
+  // ---------- Figma easing value ⇄ Cadence easing ----------
+  function easingFromFigma(v, meta) {
+    if (!v || typeof v !== "object") return null;
+    if (v.easingFunctionSpring || v.type === "CUSTOM_SPRING" || /^(GENTLE|QUICK|BOUNCY|SLOW)$/.test(v.type || "")) {
+      const bounce = v.easingFunctionSpring ? +v.easingFunctionSpring.bounce : 0;
+      // Figma keeps only the bounce. If Cadence wrote this variable it stored the
+      // physical spring too — trust it when it still produces the same bounce
+      // (i.e. nobody re-tuned the curve in Figma since).
+      const known = meta && meta.spring;
+      if (known && Math.abs(M.springToBounce(known) - bounce) < 0.01) return { type: "spring", spring: { stiffness: +known.stiffness, damping: +known.damping } };
+      return { type: "spring", spring: M.bounceToSpring(bounce, known && known.stiffness) };
+    }
+    if (v.type === "LINEAR") return { type: "cubic", bez: [0, 0, 1, 1] };
+    const b = v.easingFunctionCubicBezier;
+    if (b) return { type: "cubic", bez: [round3(+b.x1), round3(+b.y1), round3(+b.x2), round3(+b.y2)] };
+    return null;   // HOLD and anything unknown: not a curve the read can judge
+  }
+  function easingToFigma(e) {
+    if (e.type === "spring") return { type: "CUSTOM_SPRING", easingFunctionSpring: { bounce: M.springToBounce(e.spring) } };
+    const [x1, y1, x2, y2] = e.bez;
+    return { type: "CUSTOM_CUBIC_BEZIER", easingFunctionCubicBezier: { x1, y1, x2, y2 } };
+  }
+  function sameEasing(a, b) {
+    if (!a || !b || a.type !== b.type) return false;
+    if (a.type === "CUSTOM_SPRING") return Math.abs(a.easingFunctionSpring.bounce - b.easingFunctionSpring.bounce) < 1e-3;
+    const p = a.easingFunctionCubicBezier, q = b.easingFunctionCubicBezier;
+    return !!(p && q) && ["x1", "y1", "x2", "y2"].every(k => Math.abs(p[k] - q[k]) < 1e-3);
+  }
+
+  // ---------- names ----------
+  // the field a variable plays inside an intent, from its last name segment
+  const FIELD = [
+    [/^(duration|timing|time|dur)$/, "duration"],
+    [/^(effects[-_ ]?ease|effects[-_ ]?easing|effects)$/, "effects"],
+    [/^(ease|easing|curve|timing[-_ ]?function)$/, "ease"],
+    [/^(stagger|delay|offset)$/, "stagger"],
+    [/^(distance|travel)$/, "distance"],
+  ];
+  function splitIntentName(name) {
+    const parts = String(name).split("/").map(s => s.trim()).filter(Boolean);
+    const last = (parts[parts.length - 1] || "").toLowerCase();
+    for (const [re, field] of FIELD) if (re.test(last) && parts.length > 1) return { key: parts.slice(0, -1).join("/"), field };
+    // flat names: "enter-duration", "motion.enter.ease"
+    const m = last.match(/^(.*?)[-_. ](duration|timing|time|ease|easing|curve|stagger|delay|distance|effects[-_]ease)$/);
+    if (m) { for (const [re, field] of FIELD) if (re.test(m[2])) return { key: parts.slice(0, -1).concat(m[1]).join("/"), field }; }
+    return { key: parts.join("/"), field: null };
+  }
+  // a primitive's token name: drop a leading type word ("duration/", "easing/",
+  // "motion/duration/") and slug the rest so it's CSS-safe like editor names
+  const TYPE_WORDS = /^(motion|duration|durations|timing|time|easing|easings|ease|curve|curves|distance|distances|travel)$/i;
+  function tokenName(name) {
+    const parts = String(name).split("/").map(s => s.trim()).filter(Boolean);
+    while (parts.length > 1 && TYPE_WORDS.test(parts[0])) parts.shift();
+    return M.slug(parts.join("-")) || "token";
+  }
+  const intentToken = key => M.slug(String(key).split("/").filter(p => !/^(motion|intent|intents|semantic)$/i.test(p)).join("-")) || "intent";
+
+  // ---------- read: Figma → Cadence ----------
+  function fromFigma(inv) {
+    const report = { warnings: [], collections: [], counts: {} };
+    const cols = new Map((inv.collections || []).map(c => [c.id, c]));
+    const vars = (inv.variables || []).filter(v => cols.has(v.collectionId));
+    const byId = new Map(vars.map(v => [v.id, v]));
+    const defaultVal = v => { const c = cols.get(v.collectionId); return v.valuesByMode[c.defaultModeId || c.modes[0].modeId]; };
+    // follow an alias chain to a raw-valued variable (cycle-safe)
+    const resolve = (val, depth = 0) => {
+      if (!isAlias(val)) return { v: null, raw: val };
+      let v = byId.get(val.id);
+      while (v && depth++ < 16) {
+        const dv = defaultVal(v);
+        if (!isAlias(dv)) return { v, raw: dv };
+        v = byId.get(dv.id);
+      }
+      return { v: null, raw: undefined };   // alias into a library/remote variable, or a cycle
+    };
+
+    // primitives = variables whose default value is raw (not an alias), minus
+    // raw values that are an intent's own field (e.g. `enter/stagger` = 0.05s)
+    const binding = { durations: {}, easings: {}, distances: {}, intents: [], collections: {} };
+    const durations = [], easings = [], distances = [];
+    const primOf = new Map();   // variable id → {kind, name}
+    const take = (arr, kind, base) => M.uniqueName(base, arr);
+    // primitives Cadence had to invent (an intent holding a raw value, not an
+    // alias) — written back only if something comes to alias them
+    binding.synth = { dur: {}, ease: {}, dist: {} };
+    for (const v of vars) {
+      const dv = defaultVal(v);
+      if (isAlias(dv)) continue;
+      const sp = splitIntentName(v.name);
+      if (sp.field === "stagger" || (v.resolvedType === "FLOAT" && sp.field !== "distance" && !/distance|travel/i.test(v.name))) continue;
+      if (v.resolvedType === "TIMING") {
+        // a raw duration named like an intent field ("enter/duration" = 0.2s) is
+        // still an intent — give it a primitive of its own so the read sees it
+        const name = take(durations, "dur", tokenName(sp.field === "duration" ? sp.key : v.name));
+        durations.push({ name, ms: msOf(dv) }); primOf.set(v.id, { kind: "dur", name });
+        if (sp.field !== "duration") binding.durations[name] = v.id; else binding.synth.dur[name] = true;
+      } else if (v.resolvedType === "EASING") {
+        const e = easingFromFigma(dv, parseJSON(v.cadence));
+        if (!e) { report.warnings.push(`Skipped “${v.name}” — that easing type isn't a curve Cadence can read.`); continue; }
+        const name = take(easings, "ease", tokenName((sp.field === "ease" || sp.field === "effects") ? sp.key : v.name));
+        easings.push(Object.assign({ name }, e)); primOf.set(v.id, { kind: "ease", name });
+        if (sp.field !== "ease" && sp.field !== "effects") binding.easings[name] = v.id; else binding.synth.ease[name] = true;
+      } else if (v.resolvedType === "FLOAT") {
+        const name = take(distances, "dist", tokenName(sp.field === "distance" ? sp.key : v.name));
+        distances.push({ name, px: Math.max(0, Math.min(1000, +dv || 0)) }); primOf.set(v.id, { kind: "dist", name });
+        if (sp.field !== "distance") binding.distances[name] = v.id; else binding.synth.dist[name] = true;
+      }
+    }
+
+    // intents = variables grouped by name prefix that play a field (or alias a primitive)
+    const groups = new Map();   // collectionId|key → {collectionId, key, fields:{field: var}}
+    for (const v of vars) {
+      const sp = splitIntentName(v.name);
+      const dv = defaultVal(v);
+      if (!sp.field && !isAlias(dv)) continue;
+      const field = sp.field || (v.resolvedType === "TIMING" ? "duration" : v.resolvedType === "EASING" ? "ease" : "distance");
+      if (!sp.field && v.resolvedType === "FLOAT") { const r = resolve(dv); if (!r.v || !primOf.has(r.v.id) || primOf.get(r.v.id).kind !== "dist") continue; }
+      const gk = v.collectionId + "|" + sp.key;
+      if (!groups.has(gk)) groups.set(gk, { collectionId: v.collectionId, key: sp.key, fields: {} });
+      groups.get(gk).fields[field] = v;
+    }
+    // the collection with the most intents decides the mode axis
+    const perCol = {};
+    for (const g of groups.values()) if (g.fields.duration) perCol[g.collectionId] = (perCol[g.collectionId] || 0) + 1;
+    const mainColId = Object.keys(perCol).sort((a, b) => perCol[b] - perCol[a])[0];
+    const mainCol = mainColId ? cols.get(mainColId) : null;
+    const modes = mainCol ? mainCol.modes.map(m => ({ name: M.safeName(m.name) || "default" })) : [{ name: "default" }];
+    if (Object.keys(perCol).length > 1) report.warnings.push(`Intents live in ${Object.keys(perCol).length} collections — modes are read from “${mainCol.name}”; the others contribute their default mode.`);
+
+    // a value in one mode → the primitive name it means (adding one if it's a raw value)
+    const prim = (val, kind) => {
+      const r = isAlias(val) ? resolve(val) : { v: null, raw: val };
+      if (r.v && primOf.has(r.v.id) && primOf.get(r.v.id).kind === kind) return primOf.get(r.v.id).name;
+      if (r.raw === undefined || r.raw === null) return null;
+      if (kind === "dur") {
+        const ms = msOf(r.raw); const hit = durations.find(d => d.ms === ms);
+        if (hit) return hit.name;
+        const name = M.uniqueName(ms + "ms", durations); durations.push({ name, ms }); binding.synth.dur[name] = true; return name;
+      }
+      if (kind === "ease") {
+        const e = easingFromFigma(r.raw, null); if (!e) return null;
+        const hit = easings.find(x => JSON.stringify(x.bez || x.spring) === JSON.stringify(e.bez || e.spring));
+        if (hit) return hit.name;
+        const name = M.uniqueName("curve", easings); easings.push(Object.assign({ name }, e)); binding.synth.ease[name] = true; return name;
+      }
+      if (kind === "dist") {
+        const px = +r.raw || 0; if (!px && !r.v) return null;   // a raw 0 is "no travel in this mode"
+        const hit = distances.find(d => d.px === px);
+        if (hit) return hit.name;
+        const name = M.uniqueName(px + "px", distances); distances.push({ name, px }); binding.synth.dist[name] = true; return name;
+      }
+      return null;
+    };
+
+    const staggerMs = val => { const raw = isAlias(val) ? resolve(val).raw : val; return msOf(raw); };
+    const intents = [];
+    const groupList = [...groups.values()].filter(g => g.fields.duration || g.fields.ease);
+    for (const g of groupList) {
+      const col = cols.get(g.collectionId);
+      const modeIds = g.collectionId === mainColId ? col.modes.map(m => m.modeId) : modes.map(() => col.defaultModeId || col.modes[0].modeId);
+      const f = g.fields, meta = parseJSON(f.duration && f.duration.cadence) || {};
+      const binds = modeIds.map((mid, k) => {
+        const val = (v, kind) => v ? prim(v.valuesByMode[mid] !== undefined ? v.valuesByMode[mid] : defaultVal(v), kind) : null;
+        const b = {
+          dur: val(f.duration, "dur"), ease: val(f.ease, "ease"),
+          stagger: f.stagger ? staggerMs(f.stagger.valuesByMode[mid] !== undefined ? f.stagger.valuesByMode[mid] : defaultVal(f.stagger)) : 0,
+          prop: M.safeName((meta.prop && meta.prop[k]) || "all"),
+        };
+        const fx = val(f.effects, "ease"); if (fx && fx !== b.ease) b.effectsEase = fx;
+        const ds = val(f.distance, "dist"); if (ds) b.distance = ds;
+        return b;
+      });
+      if (binds.some(b => !b.dur)) { report.warnings.push(`Skipped intent “${g.key}” — it has no readable duration.`); continue; }
+      binds.forEach(b => { if (!b.ease) b.ease = null; });
+      const name = M.uniqueName(intentToken(g.key), intents);
+      intents.push({ id: "f" + intents.length, name, purpose: String(meta.purpose || "").slice(0, 48), binds });
+      binding.intents.push({ name, collectionId: g.collectionId, key: g.key, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.id])) });
+    }
+    // Figma's variable order is arbitrary (creation order); a ladder reads by size
+    durations.sort((a, b) => a.ms - b.ms); distances.sort((a, b) => a.px - b.px);
+    // an intent with no easing gets the set's first curve (the read still judges its timing)
+    if (!easings.length && intents.length) easings.push({ name: "linear", type: "cubic", bez: [0, 0, 1, 1] });
+    intents.forEach((it, k) => it.binds.forEach(b => { if (!b.ease) { b.ease = easings[0].name; binding.intents[k].assumedEase = easings[0].name; } }));
+
+    // which collections hold primitives / intents (where new tokens of each kind go)
+    const homeOf = ids => { const c = {}; ids.forEach(id => { const v = byId.get(id); if (v) c[v.collectionId] = (c[v.collectionId] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || null; };
+    binding.collections.primitives = homeOf([...Object.values(binding.durations), ...Object.values(binding.easings), ...Object.values(binding.distances)]);
+    binding.collections.intents = mainColId || null;
+
+    report.counts = { durations: durations.length, easings: easings.length, distances: distances.length, intents: intents.length, modes: modes.length };
+    report.collections = [...new Set(vars.map(v => v.collectionId))].map(id => cols.get(id).name);
+    report.empty = !durations.length;
+    const system = { durations, easings, distances, intents, modes, activeMode: 0 };
+    return { system, binding, report };
+  }
+
+  // ---------- write: Cadence → Figma (a plan of ops) ----------
+  // CSS names, so a designer's Figma variable and the developer's custom property agree
+  const css = {
+    dur: n => `var(--motion-duration-${n})`, ease: n => `var(--motion-ease-${n})`, dist: n => `var(--motion-distance-${n})`,
+    intent: (i, f) => `var(--motion-${i}-${f})`,
+  };
+
+  function planWrite(system, inv, binding) {
+    binding = binding || { durations: {}, easings: {}, distances: {}, intents: [], collections: {} };
+    const cols = new Map((inv.collections || []).map(c => [c.id, c]));
+    const vars = new Map((inv.variables || []).map(v => [v.id, v]));
+    const ops = [], summary = { create: 0, update: 0, remove: 0, collections: 0 };
+    // Cadence's own collections: tagged with plugin data, or (if that was lost,
+    // e.g. the collection was copied between files) known by name
+    const ownName = { primitives: PRIM_NAME, intents: INTENT_NAME };
+    const owned = role => (inv.collections || []).find(c => c.cadence === role) || (inv.collections || []).find(c => !c.cadence && c.name === ownName[role]);
+
+    // where each layer lives: the person's own collection the tokens came from,
+    // else Cadence's (existing or new). Intents need one mode per Cadence mode.
+    const modeNames = system.modes.map(m => m.name);
+    const ensureCol = (role, name, wantModes) => {
+      const fromBinding = binding.collections && binding.collections[role] && cols.get(binding.collections[role]);
+      const col = fromBinding || owned(role);
+      if (col) {
+        if (role === "intents" && col.modes.length < wantModes.length) ops.push({ op: "modes", collection: "id:" + col.id, modes: wantModes });
+        return { key: "id:" + col.id, col };
+      }
+      ops.push({ op: "collection", key: "new:" + role, name, role, modes: wantModes }); summary.collections++;
+      return { key: "new:" + role, col: null };
+    };
+    const P = ensureCol("primitives", PRIM_NAME, [PRIM_MODE]);
+    const I = ensureCol("intents", INTENT_NAME, modeNames);
+    const nMode = col => col ? col.modes.length : null;
+
+    // existing variables by (collection, name) — so re-writing updates, never duplicates
+    const byName = new Map();
+    for (const v of inv.variables || []) byName.set(v.collectionId + "|" + v.name, v);
+    const keep = new Set();
+    // emit one variable op (create or update — skipped when already equal)
+    const put = (target, id, name, type, values, extra) => {
+      const existing = id ? vars.get(id) : (target.col ? byName.get(target.col.id + "|" + name) : null);
+      const key = existing ? "id:" + existing.id : "new:" + target.key + "|" + name;
+      if (existing) keep.add(existing.id);
+      if (existing && !differs(existing, values, extra, cols.get(existing.collectionId))) return key;
+      ops.push(Object.assign({ op: "var", key, collection: target.key, name: existing ? existing.name : name, type, values }, extra || {}));
+      existing ? summary.update++ : summary.create++;
+      return key;
+    };
+
+    // primitives — one mode. Emitted eagerly (the scale is the vocabulary),
+    // except ones Cadence invented while reading and distances nothing uses:
+    // those appear only once something aliases them.
+    const synth = binding.synth || { dur: {}, ease: {}, dist: {} };
+    const pk = { dur: {}, ease: {}, dist: {} };
+    const emit = {
+      dur: d => put(P, binding.durations[d.name], "duration/" + d.name, "TIMING", [d.ms / 1000], { codeSyntax: css.dur(d.name) }),
+      ease: e => put(P, binding.easings[e.name], "easing/" + e.name, "EASING", [easingToFigma(e)],
+        Object.assign({ codeSyntax: css.ease(e.name) }, e.type === "spring" ? { cadence: JSON.stringify({ spring: e.spring }) } : {})),
+      dist: d => put(P, binding.distances[d.name], "distance/" + d.name, "FLOAT", [d.px], { codeSyntax: css.dist(d.name) }),
+    };
+    const listOf = { dur: system.durations, ease: system.easings, dist: system.distances };
+    const primKey = (kind, name) => {
+      if (!pk[kind][name]) { const t = listOf[kind].find(x => x.name === name); if (t) pk[kind][name] = emit[kind](t); }
+      return pk[kind][name];
+    };
+    for (const d of system.durations) if (!synth.dur[d.name]) primKey("dur", d.name);
+    for (const e of system.easings) if (!synth.ease[e.name]) primKey("ease", e.name);
+    for (const d of system.distances) if (binding.distances[d.name]) primKey("dist", d.name);
+    const rawOf = { dur: n => listOf.dur.find(x => x.name === n).ms / 1000, ease: n => easingToFigma(listOf.ease.find(x => x.name === n)),
+      dist: n => listOf.dist.find(x => x.name === n).px };
+
+    // intents — one value per Cadence mode, aliasing the primitives. A field the
+    // person keeps as a raw value (not an alias) stays raw in that mode.
+    const alias = key => ({ alias: key });
+    const isRawIn = (id, k) => { const v = id && vars.get(id); const c = v && cols.get(v.collectionId);
+      if (!v || !c || !c.modes[k]) return false; const cur = v.valuesByMode[c.modes[k].modeId]; return cur !== undefined && !isAlias(cur); };
+    const ref = (kind, fieldId) => (name, k) => isRawIn(fieldId, k) ? rawOf[kind](name) : alias(primKey(kind, name));
+    for (const it of system.intents) {
+      const bound = (binding.intents || []).find(b => b.name === it.name) || null;
+      const target = bound ? { key: "id:" + bound.collectionId, col: cols.get(bound.collectionId) } : I;
+      const prefix = bound ? bound.key + "/" : it.name + "/";
+      const f = (bound && bound.fields) || {};
+      const per = fn => modeNames.map((_, k) => fn(it.binds[Math.min(k, it.binds.length - 1)], k));
+      const n = bound ? nMode(target.col) : null;
+      const fit = arr => n && arr.length > n ? arr.slice(0, n) : arr;   // a bound collection keeps its own mode count
+      const meta = JSON.stringify({ purpose: it.purpose || "", prop: it.binds.map(b => b.prop || "all") });
+      const D = ref("dur", f.duration), E = ref("ease", f.ease), X = ref("ease", f.effects), S = ref("dist", f.distance);
+      put(target, f.duration, prefix + "duration", "TIMING", fit(per((b, k) => D(b.dur, k))),
+        { codeSyntax: css.intent(it.name, "duration"), description: describe(it), cadence: meta });
+      // an intent the person never gave an easing doesn't get one just because the read assumed a curve
+      const keepNoEase = bound && !f.ease && bound.assumedEase && it.binds.every(b => b.ease === bound.assumedEase);
+      if (!keepNoEase) put(target, f.ease, prefix + "ease", "EASING", fit(per((b, k) => E(b.ease, k))), { codeSyntax: css.intent(it.name, "ease") });
+      if (f.stagger || it.binds.some(b => +b.stagger > 0))
+        put(target, f.stagger, prefix + "stagger", "TIMING", fit(per(b => (+b.stagger || 0) / 1000)), { codeSyntax: css.intent(it.name, "stagger") });
+      if (f.distance || it.binds.some(b => b.distance))
+        put(target, f.distance, prefix + "distance", "FLOAT", fit(per((b, k) => b.distance ? S(b.distance, k) : 0)), { codeSyntax: css.intent(it.name, "distance") });
+      if (f.effects || it.binds.some(b => b.effectsEase && b.effectsEase !== b.ease))
+        put(target, f.effects, prefix + "effects-ease", "EASING", fit(per((b, k) => X(b.effectsEase || b.ease, k))), { codeSyntax: css.intent(it.name, "effects-ease") });
+    }
+
+    // stale variables — only inside collections Cadence owns, never the person's own
+    for (const v of inv.variables || []) {
+      const c = cols.get(v.collectionId);
+      if (c && (c.cadence || c.name === PRIM_NAME || c.name === INTENT_NAME) && !keep.has(v.id) && /^(TIMING|EASING|FLOAT)$/.test(v.resolvedType)) { ops.push({ op: "delete", id: v.id, name: v.name }); summary.remove++; }
+    }
+    return { ops, summary };
+  }
+  const describe = it => [it.purpose, it.binds.some(b => b.prop && b.prop !== "all") ? "animates: " + [...new Set(it.binds.map(b => b.prop || "all"))].join(" / ") : ""].filter(Boolean).join(" · ");
+
+  // does an existing variable already hold these values (+ metadata)?
+  function differs(v, values, extra, col) {
+    if (!col) return true;
+    for (let k = 0; k < values.length && k < col.modes.length; k++) {
+      const cur = v.valuesByMode[col.modes[k].modeId], want = values[k];
+      if (want && typeof want === "object" && "alias" in want) {
+        if (!isAlias(cur) || !String(want.alias).startsWith("id:") || cur.id !== String(want.alias).slice(3)) return true;
+      } else if (want && typeof want === "object") {
+        if (!sameEasing(cur, want)) return true;
+      } else if (isAlias(cur) || Math.abs((+cur || 0) - (+want || 0)) > 5e-4) return true;
+    }
+    // metadata (plugin data, description, code syntax) never forces a write on
+    // its own — it rides along when a value changes, so an Apply touches only
+    // the variables the fix is about
+    return false;
+  }
+
+  return { fromFigma, planWrite, easingFromFigma, easingToFigma, splitIntentName, tokenName, PRIM_NAME, INTENT_NAME };
+});
+
+</script>
+<script>/* ui.js */
+/* Cadence for Figma — the plugin UI.
+ * Uses the same pure modules as the web editor: CadenceModel (cadence-model.js),
+ * CadenceSystemRead (system-read.js) and CadenceFigma (mapping.js). Talks to the
+ * main thread (code.js) only to fetch the inventory and to execute a write plan. */
+(function () {
+  "use strict";
+  const M = window.CadenceModel, R = window.CadenceSystemRead, F = window.CadenceFigma;
+  const WEB = "https://cadence.tor2dbear.com/";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const send = msg => parent.postMessage({ pluginMessage: msg }, "*");
+  const corpus = M.benchmarkCorpus();
+  const SEV = { 0: "✓", 1: "~", 2: "!", 3: "≠" };
+  const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+
+  let inv = null, read = null, findings = [], pending = null, busy = false;
+
+  function fit() { requestAnimationFrame(() => send({ type: "resize", height: document.body.scrollHeight + 4 })); }
+  function setBusy(b) { busy = b; document.querySelectorAll("button").forEach(x => { if (x.dataset.keep !== "1") x.disabled = b; }); if (!b) syncFooter(); }
+  function syncFooter() { const ok = !!(read && !read.report.empty); $("openWeb").disabled = !ok; $("download").disabled = !ok; }
+
+  // ---------- read + critique ----------
+  function onInventory(i) {
+    inv = i;
+    read = F.fromFigma(inv);
+    $("loading").hidden = true;
+    $("empty").hidden = !read.report.empty;
+    $("result").hidden = read.report.empty;
+    const modes = read.system.modes;
+    $("modeRow").hidden = modes.length < 2;
+    $("mode").innerHTML = modes.map((m, k) => `<option value="${k}">${esc(m.name)}</option>`).join("");
+    if (!read.report.empty) critique();
+    const w = read.report.warnings;
+    $("warnings").hidden = !w.length;
+    $("warnList").innerHTML = w.map(x => `<li>${esc(x)}</li>`).join("");
+    syncFooter(); fit();
+  }
+
+  function critique() {
+    const sys = read.system;
+    sys.activeMode = +$("mode").value || 0;
+    const noIntents = !sys.intents.length;
+    findings = R.systemRead(sys, { corpus });
+    const sc = R.scoreSystem(null, { findings });
+    $("grade").textContent = sc.grade;
+    $("grade").className = "grade g-" + sc.grade;
+    $("score").textContent = `${sc.score}/100 · ${sc.warns ? sc.warns + " to review" : "all clear"}`;
+    $("summary").textContent = sc.summary;
+    const c = read.report.counts;
+    $("counts").textContent = `${n(c.durations, "duration")} · ${n(c.easings, "easing")} · ${n(c.intents, "intent")}` +
+      (c.distances ? ` · ${n(c.distances, "distance")}` : "") + " — from " + read.report.collections.join(", ") +
+      (noIntents ? ". No intents found (variables that alias the primitives), so only the scales are judged." : "");
+    $("findings").innerHTML = findings.map((f, k) => {
+      const fix = f.fix ? `<span class="fix">→ ${esc(f.fix)}${f.apply ? ` <button data-apply="${k}" aria-label="Apply fix: ${esc(f.fix)}">Apply</button>` : ""}</span>` : "";
+      return `<li><span class="sev s${f.sev}" aria-hidden="true">${SEV[f.sev] || "~"}</span><span>${esc(f.msg)}${fix}</span></li>`;
+    }).join("");
+    $("readStatus").textContent = `System read: grade ${sc.grade}, ${sc.warns ? sc.warns + " to review" : "all clear"}.`;
+    fit();
+  }
+
+  // a deep copy, so a plan is computed on a scratch system until it's written
+  const clone = sys => JSON.parse(JSON.stringify(sys));
+
+  function applyFinding(k) {
+    const f = findings[k]; if (!f || !f.apply || busy) return;
+    const sys = clone(read.system);
+    if (!M.applyFix(sys, f.apply)) return;
+    const plan = F.planWrite(sys, inv, read.binding);
+    if (!plan.ops.length) return;
+    setBusy(true);
+    send({ type: "execute", ops: plan.ops, label: "Cadence applied a fix — undo with ⌘Z" });
+  }
+
+  // ---------- bring in a system ----------
+  function stage(name, system) {
+    pending = { name, system };
+    const plan = F.planWrite(system, inv, null);
+    pending.plan = plan;
+    const s = plan.summary, sys = system;
+    $("planText").innerHTML = `<strong>${esc(name || "Untitled system")}</strong> — ${n(sys.durations.length, "duration")}, ${n(sys.easings.length, "easing")}, ${n(sys.intents.length, "intent")}` +
+      (sys.modes.length > 1 ? `, ${sys.modes.length} modes (${sys.modes.map(m => esc(m.name)).join(" / ")})` : "") +
+      `.<br><span class="muted">Into “${esc(F.PRIM_NAME)}” and “${esc(F.INTENT_NAME)}”: ${s.create} new, ${s.update} updated, ${s.remove} removed` +
+      (s.collections ? `, ${s.collections} new collection${s.collections > 1 ? "s" : ""}` : "") + ".</span>" +
+      (s.remove ? `<br><span class="muted">This replaces the system already in those collections. Your own collections aren't touched.</span>` : "");
+    $("plan").hidden = false; $("bringErr").hidden = true; fit();
+  }
+  function fail(msg) { $("bringErr").textContent = msg; $("bringErr").hidden = false; $("plan").hidden = true; pending = null; fit(); }
+
+  function fromLink(text) {
+    const raw = M.extractShared(text);
+    if (!raw) return;
+    try { stage("Shared link", M.parseState(M.decodeShared(raw, M.defaultState()))); }
+    catch (_) { fail("That doesn't look like a Cadence link — copy the address from the editor's Share button."); }
+  }
+  function fromFile(file) {
+    const rd = new FileReader();
+    rd.onload = () => { try { const o = M.parseCadenceFile(String(rd.result)); stage(o.name, o.system); } catch (_) { fail("That's not a Cadence system file."); } };
+    rd.onerror = () => fail("Couldn't read that file.");
+    rd.readAsText(file);
+  }
+  function fromTemplate(key) {
+    const t = M.TEMPLATES[key]; if (!t) return;
+    stage(key, M.parseState(JSON.parse(JSON.stringify(t))));
+  }
+
+  // ---------- out: web editor + file ----------
+  function exportState() { return read && !read.report.empty ? M.serialize(read.system) : null; }
+  function openWeb() { const s = exportState(); if (s) send({ type: "open", url: WEB + "#" + M.encodeDiff(s, M.defaultState()) }); }
+  function download() {
+    if (!read || read.report.empty) return;
+    const name = (inv && inv.fileName ? inv.fileName : "Figma file") + " motion";
+    const doc = M.cadenceFile(read.system, name);
+    const a = document.createElement("a");
+    a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(doc, null, 2));
+    a.download = (M.slug(name) || "system") + ".cadence.json";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // ---------- wiring ----------
+  $("template").innerHTML += Object.keys(M.TEMPLATES).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+  $("findings").addEventListener("click", e => { const b = e.target.closest("[data-apply]"); if (b) applyFinding(+b.dataset.apply); });
+  $("mode").addEventListener("change", critique);
+  $("reread").addEventListener("click", () => send({ type: "inventory" }));
+  $("link").addEventListener("change", e => fromLink(e.target.value));
+  $("link").addEventListener("paste", e => setTimeout(() => fromLink(e.target.value), 0));
+  $("fileBtn").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) fromFile(f); e.target.value = ""; });
+  $("template").addEventListener("change", e => { if (e.target.value) fromTemplate(e.target.value); e.target.value = ""; });
+  $("cancel").addEventListener("click", () => { pending = null; $("plan").hidden = true; $("link").value = ""; fit(); });
+  $("write").addEventListener("click", () => {
+    if (!pending || busy) return;
+    setBusy(true);
+    send({ type: "execute", ops: pending.plan.ops, label: `Cadence wrote “${pending.name || "system"}” — undo with ⌘Z` });
+  });
+  $("openWeb").addEventListener("click", openWeb);
+  $("download").addEventListener("click", download);
+
+  window.onmessage = e => {
+    const msg = e.data && e.data.pluginMessage; if (!msg) return;
+    if (msg.type === "inventory") onInventory(msg.inventory);
+    else if (msg.type === "executed") { setBusy(false); pending = null; $("plan").hidden = true; $("link").value = ""; onInventory(msg.inventory); }
+    else if (msg.type === "error") { setBusy(false); fail("Figma said: " + msg.message); }
+  };
+  send({ type: "inventory" });
+})();
+
+</script>
+</body>
+</html>

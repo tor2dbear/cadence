@@ -9,33 +9,23 @@
  */
 
 // ---------- model ----------
-const PRESETS = {
-  "standard":[0.2,0,0.2,1], "decelerate":[0,0,0.2,1], "accelerate":[0.4,0,1,1],
-  "emphasized":[0.22,1,0.36,1], "emph-out":[0.05,0.7,0.1,1], "sharp":[0.4,0,0.6,1],
-  "gentle":[0.25,0.1,0.25,1], "linear":[0,0,1,1],
-  "out-back":[0.34,1.56,0.64,1], "in-back":[0.36,0,0.66,-0.56], "in-out-back":[0.68,-0.6,0.32,1.6],
-};
-const SPRING_DEFAULT = {stiffness:170, damping:12};   // a lively single-overshoot spring
-let durations = [
-  {name:"fast",ms:150},{name:"base",ms:200},{name:"slow",ms:300},{name:"slower",ms:500},{name:"xslow",ms:800},
-];
+// the pure model (defaults, easing math, state format, fixes) lives in
+// cadence-model.js so the Figma plugin and the unit tests share it; this file
+// keeps the editor's live state and everything that renders it.
+const M = CadenceModel;
+const { PRESETS, SPRING_DEFAULT, PROPS, TEMPLATES } = M;
+let idc = 0;
+const nid = () => "i"+(idc++);
+const SEED = M.defaultSystem(nid);
+let durations = SEED.durations;
 // distance/travel primitives (px) — no design system tokenizes these; they let
 // the system-read judge whether a duration suits how far something moves.
-let distances = [
-  {name:"nudge",px:8},{name:"inline",px:48},{name:"panel",px:240},{name:"screen",px:720},
-];
+let distances = SEED.distances;
 let distOpen = false;   // the distance scale is opt-in (collapsed by default)
 // an easing is either a single cubic-bézier (type "cubic") or a sampled spring
 // (type "spring", {stiffness, damping}) — springs express multi-bounce / physics
 // that a single bézier can't, and export as CSS linear().
-let easings = [
-  {name:"standard",type:"cubic",bez:PRESETS.standard.slice()},
-  {name:"decelerate",type:"cubic",bez:PRESETS.decelerate.slice()},
-  {name:"accelerate",type:"cubic",bez:PRESETS.accelerate.slice()},
-  {name:"emphasized",type:"cubic",bez:PRESETS.emphasized.slice()},
-];
-let idc = 0;
-const nid = () => "i"+(idc++);
+let easings = SEED.easings;
 // motion "modes" (e.g. Carbon productive/expressive, Fluent min/mid/max): a
 // global axis so one intent resolves to a different (duration, easing) per mode.
 let modes = [{name:"default"}];
@@ -44,9 +34,6 @@ let activeMode = 0;
 // file name); "" when built from scratch. Metadata only — never a token, never
 // part of stateObj/the URL. Used for the export-file + the export comment banner.
 let currentName = "";
-// which CSS property an intent animates (Primer/Atlassian treat this as a
-// first-class attribute). "all" is the neutral default.
-const PROPS = ["all","opacity","transform","color","background-color","height","width"];
 // scroll-scrub: an element's animation progress follows scroll POSITION rather
 // than a clock (no duration — the range is the axis). Three axes: the timeline
 // source, the range it spans, and the effect (which property maps from→to).
@@ -66,13 +53,7 @@ const INTENT_COLORS = ["#8ad0c6","#e08b7f","#e9b872","#b79cf0","#7ab8f0","#d69ce
 const colorOf = i => INTENT_COLORS[((i%INTENT_COLORS.length)+INTENT_COLORS.length)%INTENT_COLORS.length];
 // each intent carries one binding {dur, ease, stagger, prop} per mode. `stagger`
 // (ms) is the per-item delay for sequenced elements; `prop` is the target.
-let intents = [
-  {id:nid(),name:"enter",purpose:"things appearing",binds:[{dur:"base",ease:"emphasized",stagger:70,prop:"all"}]},
-  {id:nid(),name:"exit",purpose:"things leaving",binds:[{dur:"fast",ease:"accelerate",stagger:0,prop:"all"}]},
-  {id:nid(),name:"move",purpose:"in-place change",binds:[{dur:"slow",ease:"standard",stagger:0,prop:"all"}]},
-  {id:nid(),name:"emphasized",purpose:"hero moments",binds:[{dur:"slower",ease:"emphasized",stagger:0,prop:"all"}]},
-  {id:nid(),name:"hover",purpose:"pointer feedback",binds:[{dur:"fast",ease:"standard",stagger:0,prop:"all"}]},
-];
+let intents = SEED.intents;
 // the binding for the active mode (clamped so ragged data never throws)
 const bindOf = it => it.binds[Math.min(activeMode, it.binds.length-1)] || it.binds[0];
 // probes reference an intent by id
@@ -107,56 +88,11 @@ const SCOPE_ANIM = {
 // the bench probes — seeded below (see SEED_INTENTS) once resolve()/defaultLensFor
 // exist, so each opens in the lens that fits its intent's character
 let probes = [];
-// token names double as CSS custom-property suffixes, so keep them slug-safe
-const slug = s => (s||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-function uniqueName(base, arr, skipIdx){
-  base = base || "item";
-  let n = base, k = 2;
-  const taken = v => arr.some((x,idx)=>idx!==skipIdx && x.name===v);
-  while(taken(n)) n = base+"-"+(k++);
-  return n;
-}
+const { slug, uniqueName } = M;
 const findIntent = id => intents.find(x=>x.id===id) || intents[0];
 const durMs = name => (durations.find(d=>d.name===name)||durations[0]).ms;
 const easeObj = name => easings.find(e=>e.name===name)||easings[0];
-const bezStr = a => `cubic-bezier(${a.join(", ")})`;
-// sample a damped spring (mass 1) to N values over its settle time; endpoints pinned 0→1
-const SPRING_N = 24;
-function springSamples(sp, N=SPRING_N){
-  const k=Math.max(1,+sp.stiffness||170), c=Math.max(0,+sp.damping||12), w0=Math.sqrt(k);
-  const zeta=c/(2*Math.sqrt(k));
-  const T = zeta>0 ? Math.min(10, Math.max(0.15, Math.log(220)/(zeta*w0))) : 6;
-  const out=[];
-  for(let i=0;i<N;i++){
-    const t=(i/(N-1))*T; let x;
-    if(zeta<1){ const wd=w0*Math.sqrt(1-zeta*zeta);
-      x=1-Math.exp(-zeta*w0*t)*(Math.cos(wd*t)+(zeta*w0/wd)*Math.sin(wd*t)); }
-    else if(zeta<1.0001){ x=1-Math.exp(-w0*t)*(1+w0*t); }
-    else { const wd=w0*Math.sqrt(zeta*zeta-1);
-      x=1-Math.exp(-zeta*w0*t)*(Math.cosh(wd*t)+(zeta*w0/wd)*Math.sinh(wd*t)); }
-    out.push(x);
-  }
-  out[0]=0; out[N-1]=1;
-  return out;
-}
-// unified CSS timing-function for either easing type
-const easeCSS = e => e.type==="spring"
-  ? "linear("+springSamples(e.spring).map(v=>+v.toFixed(4)).join(", ")+")"
-  : bezStr(e.bez);
-// a real cubic-bezier approximation of a spring, for browsers without linear():
-// underdamped springs overshoot, so map the sampled peak into the second control
-// point's y (a "back out" curve); a settled spring gets a smooth ease-out. Not a
-// bounce — a single overshoot — but honest, usable CSS rather than a comment.
-const springCubicFallback = sp => {
-  const peak = Math.max(1, ...springSamples(sp));
-  return peak > 1.02
-    ? `cubic-bezier(0.34, ${(+Math.min(1.8, 1 + (peak-1)*1.6).toFixed(2))}, 0.64, 1)`
-    : `cubic-bezier(0.22, 1, 0.36, 1)`;
-};
-// short human label (the linear() string is too long to show inline)
-const easeLabel = e => e.type==="spring"
-  ? `spring ${e.spring.stiffness}/${e.spring.damping}`
-  : bezStr(e.bez);
+const { bezStr, SPRING_N, springSamples, easeCSS, springCubicFallback, easeLabel } = M;
 const distPx = name => { const d=distances.find(x=>x.name===name); return d?d.px:null; };
 const resolve = it => { const b=bindOf(it); const e=easeObj(b.ease);
   const split = !!(b.effectsEase && b.effectsEase!==b.ease);
@@ -629,16 +565,7 @@ function systemSnapshot(){
 // the shipped design-system templates, as system snapshots, so the read can
 // benchmark the live system against the field ("steeper than Material's").
 // Excludes the Cadence starter — we compare against real, shipped systems only.
-function benchmarkCorpus(){
-  return Object.entries(TEMPLATES)
-    .filter(([name])=>name!=="Cadence starter")
-    .map(([name,t])=>({
-      name: name.split(" · ")[0],
-      durations: t.d.map(([n,ms])=>({name:n,ms})),
-      intents: t.i.map(([n,dur,ease])=>({name:n,binds:[{dur,ease,stagger:0,prop:"all"}]})),
-      modes:[{name:"default"}], activeMode:0,
-    }));
-}
+const benchmarkCorpus = M.benchmarkCorpus;
 let lastRead=[];   // the most recent findings, so an Apply click can look up its op by index
 let lastScore=null;   // the most recent composite verdict (grade + scorecard), for the rationale export
 // the severity marks as inline SVG (matched to the logomark) — colour comes from
@@ -681,55 +608,9 @@ function critique(){
   }
 }
 // ---------- apply a system-read fix (one click: mutate the model, re-read) ----------
-// return the name of a linear easing, adding one if the set has none
-function ensureLinearEasing(){
-  const lin = easings.find(e=>e.type==="cubic" && e.bez && Math.abs(e.bez[0])<.05 && Math.abs(e.bez[1])<.05 && Math.abs(e.bez[2]-1)<.05 && Math.abs(e.bez[3]-1)<.05);
-  if(lin) return lin.name;
-  const name=uniqueName("linear",easings);
-  easings.push({name,type:"cubic",bez:[0,0,1,1]});
-  return name;
-}
-// redistribute the ladder as a clean geometric progression between its own
-// min and max (names untouched — intents reference by name), so the step
-// ratio is constant. The unevenness check reads the ladder in ARRAY order, so
-// sort the array ascending first — otherwise a ladder dragged out of order
-// (e.g. [100,900,110]) would get even values assigned in sorted order but stay
-// jagged in array order, and the warning wouldn't clear. Endpoints are pinned;
-// interior rungs snap to 10ms.
-function rebalanceLadder(){
-  if(durations.length<3) return;
-  durations.sort((a,b)=>a.ms-b.ms);
-  const lo=durations[0].ms, hi=durations[durations.length-1].ms, n=durations.length;
-  if(!(lo>0) || hi<=lo) return;
-  const r=Math.pow(hi/lo, 1/(n-1));
-  durations.forEach((d,k)=>{ d.ms = k===0 ? lo : k===n-1 ? hi : Math.max(10, Math.round(lo*Math.pow(r,k)/10)*10); });
-}
+// the op logic is pure (cadence-model.js) and mutates the live arrays in place
 function applyFix(a){
-  if(!a) return;
-  // resolve the target intent by index (stable — names aren't unique), falling
-  // back to name only if the index is missing/stale.
-  const it = (a.intentIndex!=null && intents[a.intentIndex]) ? intents[a.intentIndex]
-           : a.intent!=null ? intents.find(x=>x.name===a.intent) : null;
-  const b = it ? bindOf(it) : null;
-  switch(a.op){
-    case "setStagger":     if(b) b.stagger=a.ms; break;
-    case "setDur":         if(b && durations.some(d=>d.name===a.dur)) b.dur=a.dur; break;
-    case "collapseSplit":  if(b) delete b.effectsEase; break;
-    case "linearizeScrub": if(b) b.ease=ensureLinearEasing(); break;
-    case "dropEasing":     { const idx=easings.findIndex(e=>e.name===a.ease);
-      if(idx>=0 && easings.length>1 && easings.some(e=>e.name===a.into)){
-        easings.splice(idx,1);
-        // re-point BOTH tracks — ease and the effects-split easing — or a split
-        // intent keeps a reference to the now-deleted curve (render silently
-        // falls back, but CSS export + the share link would carry a dangling name).
-        intents.forEach(x=>x.binds.forEach(bd=>{
-          if(bd.ease===a.ease) bd.ease=a.into;
-          if(bd.effectsEase===a.ease) bd.effectsEase=a.into;
-        }));
-      } break; }
-    case "rebalanceLadder": rebalanceLadder(); break;
-    default: return;
-  }
+  if(!M.applyFix(systemSnapshot(), a)) return;
   rerenderAll();   // re-render everything, re-run the read, restamp the URL
 }
 
@@ -1065,143 +946,27 @@ function rerenderAll(){ renderModes();renderDurations();renderDistances();render
 
 // ---------- starter templates: motion palettes from established design systems ----------
 // state shape matches encodeState: d[[name,ms]] · e[[name,x1,y1,x2,y2]] · i[[name,dur,ease,purpose]] · p[[kind,intentIdx]]
-const TEMPLATES = {
-  "Cadence starter": {d:[["fast",150],["base",200],["slow",300],["slower",500],["xslow",800]],
-    e:[["standard",0.2,0,0.2,1],["decelerate",0,0,0.2,1],["accelerate",0.4,0,1,1],["emphasized",0.22,1,0.36,1]],
-    i:[["enter","base","emphasized","things appearing"],["exit","fast","accelerate","things leaving"],["move","slow","standard","in-place change"],["emphasized","slower","emphasized","hero moments"],["hover","fast","standard","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",4]]},
-  "Material 3 · Google": {d:[["short2",100],["short4",200],["medium2",300],["medium4",400],["long2",500],["xlong2",800]],
-    e:[["linear",0,0,1,1],["standard",0.2,0,0,1],["standard-accel",0.3,0,1,1],["standard-decel",0,0,0,1],["emph-accel",0.3,0,0.8,0.15],["emph-decel",0.05,0.7,0.1,1]],
-    i:[["enter","medium4","emph-decel","element arriving"],["exit","short4","emph-accel","element leaving"],["move","medium2","standard","in-place change"],["emphasized","long2","emph-decel","hero moment"],["hover","short2","standard","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Material 3 Expressive · Google": {d:[["short2",100],["short4",200],["medium2",300],["medium4",400],["long2",500]],
-    e:[["linear",0,0,1,1],["standard",0.2,0,0,1],["spatial-default","spring",160,15],["spatial-fast","spring",300,22],["effects","spring",200,28]],
-    i:[["enter","medium4","spatial-default","spatial spring in"],["exit","short4","standard","utility out"],["move","medium2","effects","non-bouncy change"],["emphasized","long2","spatial-default","expressive hero"],["hover","short2","standard","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "IBM Carbon": {d:[["fast-01",70],["fast-02",110],["moderate-01",150],["moderate-02",240],["slow-01",400],["slow-02",700]],
-    e:[["std-productive",0.2,0,0.38,0.9],["entrance-productive",0,0,0.38,0.9],["exit-productive",0.2,0,1,0.9],["std-expressive",0.4,0.14,0.3,1],["entrance-expressive",0,0,0.3,1],["exit-expressive",0.4,0.14,1,1]],
-    i:[["enter","moderate-01","entrance-productive","productive entrance"],["exit","moderate-01","exit-productive","productive exit"],["move","moderate-02","std-productive","on-screen change"],["emphasized","slow-01","entrance-expressive","expressive entrance"],["hover","fast-01","std-productive","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Fluent 2 · Microsoft": {d:[["ultra-fast",50],["faster",100],["fast",150],["normal",200],["gentle",250],["slow",300],["slower",400],["ultra-slow",500]],
-    e:[["linear",0,0,1,1],["easy-ease",0.33,0,0.67,1],["accelerate-mid",1,0,1,1],["decelerate-mid",0,0,0,1],["accelerate-max",0.9,0.1,1,0.2],["decelerate-max",0.1,0.9,0.2,1]],
-    i:[["enter","normal","decelerate-mid","element arriving"],["exit","fast","accelerate-mid","element leaving"],["move","normal","easy-ease","in-place change"],["emphasized","slow","decelerate-max","large travel enter"],["hover","faster","easy-ease","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Ant Design": {d:[["fast",100],["mid",200],["slow",300]],
-    e:[["ease-in-out",0.645,0.045,0.355,1],["ease-out",0.215,0.61,0.355,1],["out-circ",0.08,0.82,0.17,1],["in-out-circ",0.78,0.14,0.15,0.86],["out-quint",0.23,1,0.32,1],["in-quint",0.755,0.05,0.855,0.06],["out-back",0.12,0.4,0.29,1.46]],
-    i:[["zoom-in","mid","out-circ","zoom appear"],["zoom-out","mid","in-out-circ","zoom leave"],["slide-in","slow","out-quint","slide appear"],["move","mid","ease-in-out","in-place change"],["hover","fast","ease-out","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Tailwind CSS": {d:[["d75",75],["d100",100],["d150",150],["d200",200],["d300",300],["d500",500],["d700",700],["d1000",1000]],
-    e:[["linear",0,0,1,1],["ease-in",0.4,0,1,1],["ease-out",0,0,0.2,1],["ease-in-out",0.4,0,0.2,1]],
-    i:[["enter","d200","ease-out","element arriving"],["exit","d150","ease-in","element leaving"],["move","d300","ease-in-out","in-place change"],["default","d150","ease-in-out","default transition"],["hover","d150","ease-in-out","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Atlassian": {d:[["small",100],["medium",350],["large",700]],
-    e:[["out-bold",0,0.4,0,1],["in-out-bold",0.4,0,0,1],["in-practical",0.6,0,0.8,0.6],["out-practical",0.4,1,0.6,1]],
-    i:[["enter","medium","out-bold","element entering"],["exit","small","in-practical","element exiting"],["move","medium","in-out-bold","scaling / repositioning"],["emphasized","large","out-bold","large entrance"],["hover","small","out-practical","subtle hover / fade"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Polaris · Shopify": {d:[["d100",100],["d150",150],["d200",200],["d300",300],["d400",400],["d500",500]],
-    e:[["linear",0,0,1,1],["ease",0.25,0.1,0.25,1],["ease-in",0.42,0,1,1],["ease-out",0.19,0.91,0.38,1],["ease-in-out",0.42,0,0.58,1]],
-    i:[["enter","d200","ease-out","element arriving"],["exit","d150","ease-in","element leaving"],["move","d200","ease-in-out","in-place change"],["emphasized","d300","ease-out","emphasis"],["hover","d100","ease","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "GitHub Primer": {d:[["micro",100],["short",200],["medium",300],["long",500]],
-    e:[["linear",0,0,1,1],["ease",0.25,0.1,0.25,1],["ease-in",0.7,0.1,0.75,0.9],["ease-out",0.3,0.8,0.6,1],["ease-in-out",0.6,0,0.2,1]],
-    i:[["hover","micro","ease","pointer feedback"],["state-change","short","ease-in-out","on-screen change"],["enter","medium","ease-out","element arriving"],["exit","short","ease-in","element leaving"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-  "Adobe Spectrum": {d:[["d130",130],["d190",190],["d250",250],["d300",300],["d400",400],["d500",500]],
-    e:[["linear",0,0,1,1],["ease-in-out",0.45,0,0.4,1],["ease-in",0.5,0,1,1],["ease-out",0,0,0.4,1]],
-    i:[["enter","d250","ease-out","element arriving"],["exit","d190","ease-in","element leaving"],["move","d250","ease-in-out","in-place change"],["emphasized","d400","ease-out","emphasis"],["hover","d130","ease-out","pointer feedback"]],
-    p:[["orb",0],["orb",1],["orb",2],["orb",3]]},
-};
-
 // ---------- shareable state (whole system encoded in the URL) ----------
-const b64urlEncode = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const b64urlDecode = s => decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/"))));
-// the full system as a compact positional object (arrays, not keyed fields)
+const { b64urlEncode, b64urlDecode, packArr, unpackArr, safeName } = M;
+// the full system as a compact positional object, plus the editor's bench probes
 function stateObj(){
-  return {
-    d: durations.map(d=>[d.name,d.ms]),
-    e: easings.map(e=> e.type==="spring" ? [e.name,"spring",e.spring.stiffness,e.spring.damping] : [e.name,...e.bez]),
-    m: modes.map(x=>x.name),
-    am: activeMode,
-    // i: [name, purpose, [[dur,ease,stagger,prop,effectsEase,distance] per mode]]
-    i: intents.map(it=>[it.name,it.purpose||"",it.binds.map(b=>[b.dur,b.ease,+b.stagger||0,b.prop||"all",b.effectsEase||"",b.distance||"",typeof b.reveal==="number"?b.reveal:-1,b.scrub?[b.scrub.tl,b.scrub.range,b.scrub.fx]:0,b.vt?[b.vt.type]:0])]),
-    x: distances.map(d=>[d.name,d.px]),
-    p: probes.map(pb=>{ const k=intents.findIndex(x=>x.id===pb.intent); return [pb.kind, k<0?0:k]; }),
-  };
+  const s = M.serialize(systemSnapshot());
+  s.p = probes.map(pb=>{ const k=intents.findIndex(x=>x.id===pb.intent); return [pb.kind, k<0?0:k]; });
+  return s;
 }
 // the full encoding — used for the live-demo link + channel, which want the
 // complete state no matter what changed (demo.html decodes this format)
 function encodeStateFull(){ return b64urlEncode(JSON.stringify(stateObj())); }
-// one positional section vs its default: null if identical, {f:rows} if the
-// shape changed (rows added/removed), else {d:{idx:row}} for just the differing
-// rows — so a lightly edited system encodes to a fraction of the full state.
-function packArr(cur, def){
-  if(cur.length!==def.length) return {f:cur};
-  const delta={}; let any=false;
-  for(let i=0;i<cur.length;i++) if(JSON.stringify(cur[i])!==JSON.stringify(def[i])){ delta[i]=cur[i]; any=true; }
-  return any ? {d:delta} : null;
-}
-function unpackArr(packed, def){
-  if(!packed) return def;
-  if(packed.f) return packed.f;
-  const out=def.slice(); for(const k in packed.d) out[+k]=packed.d[k]; return out;
-}
 // the short encoding — only the diff from the default system. This is what the
 // editor puts in the address bar, so the shared link is short (see writeURL).
-function encodeState(){
-  const s=stateObj(), D={};
-  if(s.am!==DEFAULT_S.am) D.am=s.am;
-  for(const k of ["d","e","m","i","x","p"]){ const p=packArr(s[k],DEFAULT_S[k]); if(p) D[k]=p; }
-  return b64urlEncode(JSON.stringify(D));
-}
-function expandDiff(D){                    // rebuild the full state (missing/unchanged → default)
-  return { am:("am" in D)?D.am:DEFAULT_S.am,
-    d:unpackArr(D.d,DEFAULT_S.d), e:unpackArr(D.e,DEFAULT_S.e), m:unpackArr(D.m,DEFAULT_S.m),
-    i:unpackArr(D.i,DEFAULT_S.i), x:unpackArr(D.x,DEFAULT_S.x), p:unpackArr(D.p,DEFAULT_S.p) };
-}
-function applyEncoded(raw){
-  const o=JSON.parse(b64urlDecode(raw));
-  // legacy / demo links carry the full state (every section a bare array); the
-  // short links carry only the diff (sections wrapped in {d/f}, or absent)
-  const full = Array.isArray(o.d) && Array.isArray(o.e) && Array.isArray(o.i);
-  applyState(full ? o : JSON.parse(JSON.stringify(expandDiff(o))));
-}
-// names/refs enter the model here (from a template, a shared URL, or an
-// imported file) and are later interpolated into the CSS export's innerHTML and
-// into `/* … */` comments. Strip the only chars that could break out — HTML
-// (`<>&`) or a CSS comment (`*/`, `/*`) — so an untrusted system can't inject
-// script or active CSS. Legit token names never contain these.
-const safeName = s => String(s).replace(/[<>&]/g,"").replace(/\*\/|\/\*/g,"");
+function encodeState(){ return M.encodeDiff(stateObj(), DEFAULT_S); }
+function expandDiff(D){ return M.expandDiff(D, DEFAULT_S); }
+function applyEncoded(raw){ applyState(M.decodeShared(raw, DEFAULT_S)); }
 // mutate the model in place from a parsed state object; throws on malformed input
 function applyState(o){
-  if(!o||!Array.isArray(o.d)||!Array.isArray(o.e)||!Array.isArray(o.i)) throw new Error("bad state");
-  const d = o.d.map(x=>({name:safeName(x[0]),ms:+x[1]||200}));
-  const e = o.e.map(x=> x[1]==="spring"
-    ? {name:safeName(x[0]),type:"spring",spring:{stiffness:+x[2]||170,damping:+x[3]||12}}
-    : {name:safeName(x[0]),type:"cubic",bez:[+x[1],+x[2],+x[3],+x[4]]});
-  // modes: new links carry `m`; legacy links imply a single "default" mode.
-  const md = Array.isArray(o.m)&&o.m.length ? o.m.map(n=>({name:safeName(n)})) : [{name:"default"}];
-  const it = o.i.map(x=>{
-    // new: [name, purpose, [[dur,ease],...]]  ·  legacy: [name, dur, ease, purpose]
-    const binds = Array.isArray(x[2])
-      ? x[2].map(b=>{ const o={dur:safeName(b[0]),ease:safeName(b[1]),stagger:+b[2]||0,prop:safeName(b[3]||"all")}; if(b[4]) o.effectsEase=safeName(b[4]); if(b[5]) o.distance=safeName(b[5]); if(typeof b[6]!=="undefined" && +b[6]>=0) o.reveal=Math.max(0,Math.min(100,+b[6])); if(Array.isArray(b[7])){ o.scrub={tl:safeName(b[7][0]||"view"),range:safeName(b[7][1]||"cover"),fx:safeName(b[7][2]||"progress")}; delete o.reveal; } if(Array.isArray(b[8]) && o.reveal==null && !o.scrub){ o.vt={type:safeName(b[8][0]||"root")}; } return o; })
-      : [{dur:safeName(x[1]),ease:safeName(x[2]),stagger:0,prop:"all"}];
-    // purpose is prose (not a token name) — keep it raw (bounded), escaped at each sink
-    const purpose = String((Array.isArray(x[2]) ? x[1] : x[3]) || "").slice(0,48);
-    // pad/trim bindings so every intent has exactly one per mode
-    while(binds.length<md.length) binds.push({...binds[binds.length-1]});
-    binds.length=md.length;
-    return {id:nid(),name:safeName(x[0]),purpose,binds};
-  });
-  if(!d.length||!e.length||!it.length) throw new Error("empty scale");
-  // distance scale: new links carry `x`; legacy/template links fall back to the default set
-  const dist = Array.isArray(o.x)&&o.x.length
-    ? o.x.map(x=>({name:safeName(x[0]),px:Math.max(0,Math.min(1000,+x[1]||0))}))
-    : [{name:"nudge",px:8},{name:"inline",px:48},{name:"panel",px:240},{name:"screen",px:720}];
-  durations=d; easings=e; intents=it; modes=md; distances=dist;
-  activeMode=Math.max(0,Math.min(modes.length-1, +o.am||0));
-  // bindings that reference a now-missing name fall back to the first slot (distance just drops)
-  const dn=new Set(durations.map(x=>x.name)), en=new Set(easings.map(x=>x.name)), xn=new Set(distances.map(x=>x.name));
-  intents.forEach(x=>x.binds.forEach(b=>{ if(!dn.has(b.dur))b.dur=durations[0].name; if(!en.has(b.ease))b.ease=easings[0].name; if(b.effectsEase&&!en.has(b.effectsEase))delete b.effectsEase; if(b.distance&&!xn.has(b.distance))delete b.distance; }));
+  const sys = M.parseState(o, nid);   // validates, sanitises names, repairs dangling refs
+  durations=sys.durations; easings=sys.easings; intents=sys.intents; modes=sys.modes; distances=sys.distances;
+  activeMode=sys.activeMode;
   // reveal the distance scale if anything now uses it
   distOpen = intents.some(x=>x.binds.some(b=>b.distance));
   // restore each probe's lens (kind) + intent. New format stores [kind, idx];

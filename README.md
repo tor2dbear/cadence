@@ -38,7 +38,10 @@ python3 -m http.server 4173
 | `index.html` | Markup |
 | `styles.css` | Styles |
 | `cadence.js` | Model, rendering, animation, and the system-read layer |
+| `cadence-model.js` | The pure model — defaults, easing math, state format, templates, fixes (shared with the Figma plugin) |
+| `system-read.js` | The opinion layer — the system read as a pure, DOM-free module |
 | `demo.html` | Standalone live demo — the system applied to a real UI |
+| `figma-plugin/` | **Cadence for Figma** — the system read on a Figma file's motion variables ([README](figma-plugin/README.md)) |
 
 ## Status
 
@@ -136,6 +139,15 @@ a service. **Read another palette** turns that on someone else's system: paste a
 framework's motion tokens (CSS custom properties, a `tokens.json`, or a Tailwind
 theme fragment) and the same read + verdict runs over them — the
 "reverse-engineer the art direction" angle, entirely client-side.
+
+**Cadence for Figma** — a Figma plugin (`figma-plugin/`) that runs the same
+**system read** on a file's `TIMING` / `EASING` variables: a verdict and ranked
+findings, one-click **Apply** written back into the person's own variables, and
+**bring in a system** from a share link, a `.cadence.json` or a template into
+`Motion · primitives` / `Motion · intents` collections (intents alias the
+primitives, motion modes become variable modes, CSS names ride along as code
+syntax). The model it shares with the editor lives in `cadence-model.js`, a
+DOM-free module like `system-read.js`. See [figma-plugin/README.md](figma-plugin/README.md).
 
 Roadmap (stays static): bring-your-own component into the bench; extend the
 palette reader with spring/`linear()` easings and a load-into-the-editor mode.

@@ -59,7 +59,17 @@ plus kritik, inte en andra editor.
   [opinion-layer-service](opinion-layer-service.md) behöver, så gör den en gång.
 - Inga externa anrop vid körning (`networkAccess: none`), i linje med sajten.
 
-## Öppna frågor (verifiera först, i den här ordningen)
+## Läge (2026-12-05)
+Byggt och testat, se `figma-plugin/README.md`. Verifierat i en riktig Figma-fil:
+- **Alias fungerar** för TIMING och EASING, även mellan kollektioner och per mode.
+- Springs lagras bara som `bounce`; formeln är `bounce = max(0, 1 − ζ)`, uppmätt mot
+  `figma.motion.physicalSpringToNormalized`. Den fysiska springen sparas i plugin-data.
+- Scopes går inte att sätta på TIMING/EASING (felmeddelande), Web code syntax går.
+- Pluginets egen executor körd mot filen; inventariet ligger som fixture i testerna.
+
+Kvar: plugin-id från Figma och publicering (checklista i pluginets README).
+
+## Öppna frågor (från planeringen)
 - **Kan EASING-/TIMING-variabler aliasa varandra?** Intent-lagret hänger på det. Om
   inte: intents blir kopior med värde, och kopplingen sparas i plugin-data.
 - Hur ser `MotionEasing` ut för cubic-bézier jämfört med spring, och går en Cadence-spring
