@@ -12,12 +12,23 @@ stamped at deploy time.
 ## [Unreleased]
 
 ### Added
+- **Cadence for Figma** — a Figma plugin (`figma-plugin/`) that runs the system
+  read on a file's motion variables: a verdict and ranked findings, one-click
+  Apply written back into the file's own variables, and bringing in a system from
+  a share link, a `.cadence.json` or a template as primitives + intents
+  collections (intents alias primitives, modes map to variable modes, CSS names
+  ride along as code syntax). Ready to load in Figma desktop; publishing needs a
+  Figma plugin id.
 - **The landing FAQ now surfaces the opinion layer and saving systems** — new
   entries explain that Cadence critiques a system (score, ranked fixes, Rationale)
   and that you can save / import your own systems, so the differentiator isn't
   described only in the guide.
 
 ### Changed
+- **The model is its own module.** Defaults, easing math, the share-link and
+  `.cadence.json` state format, the design-system templates and the system read's
+  fixes moved from `cadence.js` into the DOM-free `cadence-model.js`, shared by
+  the editor, the Figma plugin and a headless unit test. No behaviour change.
 - **The sitemap's `lastmod` is stamped at build time** from each page's last
   commit date (via `scripts/gen-sitemap.mjs`), instead of shipping a frozen date.
   A deploy now advertises an honest "changed on" signal, so search engines have a
