@@ -6,6 +6,11 @@ on:
     branches: [main]
 
 jobs:
+  # The shared part of the gate: .shared/ untouched, the changelog in step with package.json
+  # and the tags (tor2dbear/shared).
+  fleet:
+    uses: tor2dbear/shared/.github/workflows/fleet-checks.yml@v1
+
   smoke:
     runs-on: ubuntu-latest
     steps:

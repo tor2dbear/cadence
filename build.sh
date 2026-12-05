@@ -26,7 +26,7 @@ if [ -f scripts/gen-sitemap.mjs ] && [ -f dist/sitemap.xml ]; then
 fi
 
 # stamp an automatic build version into the badge: v<semver> · <short commit>.
-# semver comes from package.json (bump it at milestones); the commit is filled
+# semver comes from package.json (bumped in a "Release X.Y.Z" PR); the commit is filled
 # in by Cloudflare Pages' env (CF_PAGES_COMMIT_SHA), or git locally.
 VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo 0.0.0)"
 SHA="${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || echo 0000000)}"
