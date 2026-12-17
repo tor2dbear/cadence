@@ -26,3 +26,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Smoke tests
         run: npm test
+
+  # A merge to main that raises package.json's version is tagged vX.Y.Z and released, with that
+  # version's section of CHANGELOG.md as its notes (.shared/rules/versioning.md). Cloudflare Pages deploys
+  # the same push; the release follows the gate rather than the deploy.
+  release:
+    needs: [fleet, smoke]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: tor2dbear/shared/.github/workflows/release.yml@v1
