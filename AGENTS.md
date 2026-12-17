@@ -26,9 +26,8 @@ the `/changelog` page is generated from `CHANGELOG.md` at build time
 truth — keep the markdown within the small subset the generator understands
 (headings, lists, `**bold**`, `` `code` ``, `[links](url)`, and reference-link
 definitions at the bottom). The version badge is stamped from `package.json` by `build.sh`.
-Pages has no deploy job for the shared release workflow to follow, so after a release PR is
-merged and live, tag `vX.Y.Z` and create the GitHub release by hand (the shared rule for such
-repos).
+A merged release PR is tagged `vX.Y.Z` and released by CI: `ci.yml` calls the shared release
+workflow after its checks, on the same push that Pages builds.
 
 ## What is deployed
 
