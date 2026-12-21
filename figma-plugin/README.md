@@ -70,17 +70,20 @@ UI in a browser.
 
 ## Publishing checklist
 
-The parts that need a Figma account:
+The parts that need a Figma account. Use the **personal** Figma account for all of
+them, not a work account: Cadence is a personal project, and the account that creates
+the plugin owns it. A plugin made from an organization account belongs to that
+organization, can be restricted by its admins and does not move with you.
 
-1. **Plugin id.** In Figma: *Plugins → Development → New plugin…* creates a
-   plugin and gives you an id. Put it in `manifest.json` as `"id"` (the current
-   `cadence-motion-system-read` is a placeholder that works for local development
-   only).
-2. **Publish** from *Plugins → Development → Cadence → Publish*. Use the listing below.
+1. **Plugin id.** In Figma, signed in with the personal account:
+   *Plugins → Development → New plugin…* creates a plugin and gives you an id. Put it
+   in `manifest.json` as `"id"` (the current `cadence-motion-system-read` is a
+   placeholder that works for local development only).
+2. **Publish** from *Plugins → Development → Cadence → Publish*, publicly to
+   **Community**, with the listing below. Expect Figma's review before it goes live.
+   Teams that want it, Lokalguiden included, install it from Community like anyone else.
 3. **Assets**: icon `assets/icon-128.png`, cover `assets/cover-1920x960.png`.
    Re-render after UI changes: `node figma-plugin/assets/render.mjs`.
-4. Decide whether it's public in Community or private to the Lokalguiden org
-   (org plugins skip Figma's review).
 
 **Listing**
 

@@ -79,6 +79,7 @@ Kvar: plugin-id från Figma och publicering (checklista i pluginets README).
   Läser Dev Mode *variablerna* även om det inte läser animationerna?
 - Namnkonvention för kollektioner och variabler (`motion/duration/base`?) som
   matchar CSS-exportens namn, så Figma och kod säger samma sak.
-- Publicering i Community eller bara privat/organisation till att börja med?
+- ~~Publicering i Community eller bara privat/organisation till att börja med?~~
+  Beslutat 2026-12-21: publikt i Community, från det privata Figma-kontot.
 - Hur testas pluginet? Main-thread-logiken (mappning + skriv-plan) som ren funktion med
   en mockad `figma`, i samma anda som smoke-sviten.
