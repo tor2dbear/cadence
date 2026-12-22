@@ -131,6 +131,8 @@
 
     <p><strong>Keep and reuse a system.</strong> Beyond the token exports, Cadence can <strong>save a system to your browser</strong> — name it, keep several under <em>My systems</em>, update / rename / delete, or reload one to undo your edits — and <strong>import / export it as a <code>.cadence.json</code> file</strong>. That file (name plus full state) is the durable, portable "save": commit it to a repo or share it, with the codebase as the source of truth. Import validates the file is a Cadence system and rejects anything else with a clear message.</p>
 
+    <p><strong>Take it into Figma.</strong> <strong>Cadence for Figma</strong> runs the same system read on a Figma file's motion variables (<code>TIMING</code> and <code>EASING</code>, from Figma's Motion). It grades what's in the file — hand-made variables included — and applies a fix straight into the variables it came from. It can also bring a system in from a share link, a <code>.cadence.json</code> or a template, as a primitives collection plus an intents collection whose variables alias the primitives, with your motion modes as variable modes. Every variable carries its CSS name as code syntax, so the designer's token and the developer's custom property are the same word.</p>
+
     <h2>5. Go further: scroll-driven animations and view transitions</h2>
     <p>A motion system isn't only transitions. The same duration and easing tokens drive newer CSS too:</p>
     <ul>
