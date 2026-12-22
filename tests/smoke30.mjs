@@ -103,8 +103,10 @@ assert('build.sh generates the changelog from CHANGELOG.md', /gen-changelog\.mjs
   // the version numbers link to their release pages, and Unreleased to the compare view
   assert('changelog links version numbers to their release pages',
     /<span class="cl-num"><a href="[^"]*releases\/tag\/v0\.6\.0"[^>]*>0\.6\.0<\/a><\/span>/.test(clHtml));
+  // compare from the current release (package.json's version), so a release doesn't break the test
+  const released = JSON.parse(read('package.json')).version.replace(/\./g, '\\.');
   assert('changelog links Unreleased to the compare view',
-    /<span class="cl-num"><a href="[^"]*compare\/v0\.6\.0\.\.\.HEAD"[^>]*>Unreleased<\/a><\/span>/.test(clHtml));
+    new RegExp(`<span class="cl-num"><a href="[^"]*compare/v${released}\\.\\.\\.HEAD"[^>]*>Unreleased</a></span>`).test(clHtml));
   // the version links must be themed, not left at the browser-default blue (unreadable on dark)
   assert('changelog version links carry a themed colour rule',
     /\.cl-num a\s*\{[^}]*color:/.test(clHtml));
