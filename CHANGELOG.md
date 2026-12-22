@@ -11,6 +11,11 @@ stamped at deploy time.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-22
+
+Cadence for Figma: the system read now runs on a Figma file's own motion
+variables, published on Figma Community.
+
 ### Added
 - **Cadence for Figma** — a Figma plugin (`figma-plugin/`) that runs the system
   read on a file's motion variables: a verdict and ranked findings, one-click
@@ -254,7 +259,8 @@ Initial public starter — the core idea, deployable as plain static files.
 - A **shareable system** encoded in the URL hash.
 - Export to **CSS** custom properties and **JSON**.
 
-[Unreleased]: https://github.com/tor2dbear/cadence/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tor2dbear/cadence/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tor2dbear/cadence/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tor2dbear/cadence/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tor2dbear/cadence/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tor2dbear/cadence/releases/tag/v0.4.0
