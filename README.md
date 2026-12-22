@@ -147,7 +147,8 @@ findings, one-click **Apply** written back into the person's own variables, and
 `Motion · primitives` / `Motion · intents` collections (intents alias the
 primitives, motion modes become variable modes, CSS names ride along as code
 syntax). The model it shares with the editor lives in `cadence-model.js`, a
-DOM-free module like `system-read.js`. See [figma-plugin/README.md](figma-plugin/README.md).
+DOM-free module like `system-read.js`. [Install it from Figma Community](https://www.figma.com/community/plugin/1717214744989462806/cadence-motion-system-read);
+see [figma-plugin/README.md](figma-plugin/README.md).
 
 Roadmap (stays static): bring-your-own component into the bench; extend the
 palette reader with spring/`linear()` easings and a load-into-the-editor mode.

@@ -6,6 +6,8 @@ system the way the web editor does, fixes what's off in one click, and brings a
 Cadence system into the file. The plugin's job is the critique. Use the
 [web editor](https://cadence.tor2dbear.com) to design a system.
 
+**Install:** [Cadence on Figma Community](https://www.figma.com/community/plugin/1717214744989462806/cadence-motion-system-read).
+
 - **Read → verdict.** Grade (A–F), 0–100 score, ranked findings, each with its fix.
   Works on variables Cadence wrote *and* on hand-made ones: raw values are read as
   primitives, aliased variables as intents (`enter/duration` + `enter/ease` →

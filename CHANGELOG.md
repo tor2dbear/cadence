@@ -17,8 +17,7 @@ stamped at deploy time.
   Apply written back into the file's own variables, and bringing in a system from
   a share link, a `.cadence.json` or a template as primitives + intents
   collections (intents alias primitives, modes map to variable modes, CSS names
-  ride along as code syntax). Ready to load in Figma desktop; publishing needs a
-  Figma plugin id.
+  ride along as code syntax). [Install it from Figma Community](https://www.figma.com/community/plugin/1717214744989462806/cadence-motion-system-read).
 - **The landing FAQ now surfaces the opinion layer and saving systems** — new
   entries explain that Cadence critiques a system (score, ranked fixes, Rationale)
   and that you can save / import your own systems, so the differentiator isn't
