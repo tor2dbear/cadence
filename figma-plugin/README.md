@@ -82,7 +82,7 @@ organization, can be restricted by its admins and does not move with you.
 2. **Publish** from *Plugins → Development → Cadence → Publish*, publicly to
    **Community**, with the listing below. Expect Figma's review before it goes live.
    Teams that want it, Lokalguiden included, install it from Community like anyone else.
-3. **Assets**: icon `assets/icon-128.png`, cover `assets/cover-1920x960.png`.
+3. **Assets**: icon `assets/icon-128.png`, cover `assets/cover-1920x1080.png`.
    Re-render after UI changes: `node figma-plugin/assets/render.mjs`.
 
 **Listing**

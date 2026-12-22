@@ -1,7 +1,7 @@
 /* Render the Figma Community listing assets (dev-only; needs Playwright, which
  * the repo already has for its smoke tests):
  *   node figma-plugin/assets/render.mjs
- * → icon-128.png (plugin icon) and cover-1920x960.png (listing cover). The cover
+ * → icon-128.png (plugin icon) and cover-1920x1080.png (listing cover). The cover
  * embeds a live render of the plugin UI reading a real Cadence-written file. */
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
@@ -29,12 +29,12 @@ await icon.setContent(`<style>html,body{margin:0;background:transparent}svg{widt
 await icon.screenshot({ path: join(here, "icon-128.png"), omitBackground: true });
 
 // 3. cover
-const cover = await browser.newPage({ viewport: { width: 1920, height: 960 } });
+const cover = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await cover.setContent(`<!DOCTYPE html><style>
 @font-face{font-family:Fraunces;src:url(${fonts}fraunces-var.woff2)}
 @font-face{font-family:Switzer;src:url(${fonts}switzer-500.woff2);font-weight:500}
 @font-face{font-family:Switzer;src:url(${fonts}switzer-400.woff2);font-weight:400}
-html,body{margin:0;width:1920px;height:960px;background:#191712;color:#ece5d6;font-family:Switzer,sans-serif;overflow:hidden}
+html,body{margin:0;width:1920px;height:1080px;background:#191712;color:#ece5d6;font-family:Switzer,sans-serif;overflow:hidden}
 .wrap{display:grid;grid-template-columns:1fr 560px;gap:120px;align-items:center;height:100%;padding:0 150px;box-sizing:border-box}
 .mark svg{width:96px;height:96px}
 h1{font-family:Fraunces,serif;font-weight:400;font-size:120px;line-height:1;margin:44px 0 28px;letter-spacing:-.02em}
@@ -46,6 +46,6 @@ p b{color:#ece5d6;font-weight:500}
 <p><b>A system read for your motion variables.</b> Grade the durations and easings in a Figma file, fix what's off in one click, and keep them in step with code.</p></div>
 <div class="ui"><img src="data:image/png;base64,${shot}"></div></div>`);
 await cover.waitForTimeout(300);
-await cover.screenshot({ path: join(here, "cover-1920x960.png") });
+await cover.screenshot({ path: join(here, "cover-1920x1080.png") });
 await browser.close();
-console.log("rendered icon-128.png, cover-1920x960.png");
+console.log("rendered icon-128.png, cover-1920x1080.png");
