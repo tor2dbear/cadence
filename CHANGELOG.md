@@ -11,6 +11,11 @@ stamped at deploy time.
 
 ## [Unreleased]
 
+### Added
+- **The site links the Figma plugin** — an "Also in Figma" line under the hero's
+  buttons, plus links in the nav, the footer and the guide's Figma section, all to
+  Cadence for Figma on Figma Community.
+
 ## [0.7.0] — 2026-12-22
 
 Cadence for Figma: the system read now runs on a Figma file's own motion

@@ -24,8 +24,12 @@ assert('the icon sprite defines the whole set', haveSyms);
 
 // landing affordances use the sprite, not glyphs
 assert('the hero CTA uses the arrow icon', await page.locator('#startTool .gi use[href="#ic-arrow"]').count() === 1);
-assert('the Source link uses the external icon', await page.locator('.lnav__link .gi use[href="#ic-external"]').count() === 1);
-assert('the secondary CTA has no icon (single arrow rule)', await page.locator('.lcta a.lbtn .gi').count() === 0);
+// every off-site nav link (Source, the Figma plugin) carries the external icon; the on-site Guide doesn't
+assert('the off-site nav links use the external icon', await page.locator('.lnav__link[target="_blank"]').count() === 2
+  && await page.locator('.lnav__link[target="_blank"] .gi use[href="#ic-external"]').count() === 2
+  && await page.locator('.lnav__link:not([target]) .gi').count() === 0);
+// single arrow rule: only the primary CTA points onward; a secondary may carry a mark (Figma's), never an arrow
+assert('the secondary CTAs carry no arrow (single arrow rule)', await page.locator('.lcta a.lbtn .gi use[href="#ic-arrow"], .lcta a.lbtn .gi use[href="#ic-external"]').count() === 0);
 
 // play affordances and the distance chevron are drawn icons, not unicode glyphs
 assert('the Live demo link uses the play icon', await page.locator('#demoLink .gi use[href="#ic-play"]').count() === 1);
