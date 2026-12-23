@@ -16,13 +16,15 @@ const links = html => [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].filte
 
 assert('the Community link names the plugin id in manifest.json', URL_.includes(`/plugin/${manifest.id}/`));
 const nav = index.slice(index.indexOf('<nav class="lnav">'), index.indexOf('</nav>'));
-const hero = index.slice(index.indexOf('<div class="lcta'), index.indexOf('</div>', index.indexOf('<div class="lcta')));
+const ctas = index.slice(index.indexOf('<div class="lcta'), index.indexOf('</div>', index.indexOf('<div class="lcta')));
+const note = index.slice(index.indexOf('<p class="lcta-note'), index.indexOf('</p>', index.indexOf('<p class="lcta-note')));
 const colophon = index.slice(index.indexOf('<footer class="lcolophon'), index.indexOf('</footer>'));
 assert('landing nav links the Figma plugin', links(nav).length === 1);
-assert('landing hero offers "Get the Figma plugin"', links(hero).length === 1 && /Get the Figma/.test(hero));
+assert('landing hero mentions the plugin in a quiet line under the CTAs', links(note).length === 1 && /Also in Figma/.test(note));
+assert('the hero keeps two CTAs (the plugin is not a third button)', (ctas.match(/class="lbtn/g) || []).length === 2 && links(ctas).length === 0);
 assert('landing colophon links the Figma plugin', links(colophon).length === 1);
 assert('guide links Cadence for Figma', links(guide).length === 1);
 assert('every Figma link opens in a new tab with rel=noopener',
   [...links(index), ...links(guide)].every(a => /target="_blank"/.test(a) && /rel="noopener"/.test(a)));
 assert('the Figma mark is an inline symbol, not a fetched image',
-  /<symbol id="ic-figma"/.test(index) && /<use href="#ic-figma"\/>/.test(hero) && !/figma\.com[^"]*\.(svg|png)/.test(index));
+  /<symbol id="ic-figma"/.test(index) && /<use href="#ic-figma"\/>/.test(note) && !/figma\.com[^"]*\.(svg|png)/.test(index));
